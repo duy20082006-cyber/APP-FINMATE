@@ -432,8 +432,63 @@ html, body, [class*="css"], [data-testid="stAppViewContainer"] {
   from { background-position: 0 0, 0 0, 0 0, 0 0; }
   to { background-position: 90px -65px, -80px 75px, 60px 100px, 0 0; }
 }
+/* Rich ambient motion: aurora ribbons, floating light orbs and twinkling stars */
+.stApp::after {
+  content:"";
+  position:fixed;
+  inset:-18%;
+  z-index:0;
+  pointer-events:none;
+  opacity:.58;
+  background:
+    radial-gradient(ellipse 34% 25% at 12% 28%, rgba(44,126,255,.19), transparent 72%),
+    radial-gradient(ellipse 28% 34% at 78% 22%, rgba(0,220,205,.16), transparent 72%),
+    radial-gradient(ellipse 30% 28% at 62% 82%, rgba(132,83,255,.15), transparent 72%),
+    radial-gradient(circle at 18% 70%, rgba(119,226,255,.65) 0 1px, transparent 2px),
+    radial-gradient(circle at 42% 18%, rgba(255,218,140,.65) 0 1px, transparent 2px),
+    radial-gradient(circle at 72% 62%, rgba(119,226,255,.7) 0 1px, transparent 2px),
+    radial-gradient(circle at 88% 38%, rgba(255,218,140,.55) 0 1px, transparent 2px);
+  background-size: 145% 145%, 150% 150%, 155% 155%, 230px 230px, 310px 310px, 270px 270px, 360px 360px;
+  filter:saturate(1.15);
+  animation:flAuroraFloat 24s ease-in-out infinite alternate, flStarDrift 48s linear infinite;
+}
+@keyframes flAuroraFloat {
+  0% { transform:translate3d(-2%,1%,0) scale(1); filter:hue-rotate(0deg) saturate(1.05); }
+  50% { transform:translate3d(2%,-1.5%,0) scale(1.045); filter:hue-rotate(14deg) saturate(1.25); }
+  100% { transform:translate3d(-1%,2%,0) scale(1.02); filter:hue-rotate(-10deg) saturate(1.15); }
+}
+@keyframes flStarDrift {
+  from { background-position:0 0,0 0,0 0,0 0,0 0,0 0,0 0; }
+  to { background-position:0 0,0 0,0 0,130px -90px,-110px 120px,90px 150px,-140px -100px; }
+}
+/* Slow luminous sweep across the page, kept subtle behind content */
+.stApp [data-testid="stAppViewContainer"]::before {
+  content:"";
+  position:fixed;
+  inset:0;
+  z-index:0;
+  pointer-events:none;
+  opacity:.12;
+  background:linear-gradient(112deg,transparent 0%,rgba(105,220,255,.12) 42%,rgba(141,111,255,.10) 50%,transparent 62%);
+  transform:translateX(-110%);
+  animation:flLightSweep 18s ease-in-out infinite;
+}
+@keyframes flLightSweep {
+  0%,18% { transform:translateX(-110%); }
+  72%,100% { transform:translateX(110%); }
+}
+.profile-access-hero {
+  background-size:200% 200% !important;
+  animation:flHeroGradient 14s ease-in-out infinite alternate, flPageIn .75s ease both;
+}
+@keyframes flHeroGradient {
+  0% { background-position:0% 45%; }
+  100% { background-position:100% 55%; }
+}
+.profile-access-hero .hero-pill {transition:transform .25s ease,background .25s ease,border-color .25s ease;}
+.profile-access-hero .hero-pill:hover {transform:translateY(-3px);background:rgba(45,117,180,.38);border-color:rgba(125,244,227,.7);}
 @media (prefers-reduced-motion: reduce) {
-  .stApp::before { animation:none !important; }
+  .stApp::before, .stApp::after, [data-testid="stAppViewContainer"]::before, .profile-access-hero { animation:none !important; }
   *, *::before, *::after { scroll-behavior:auto !important; }
 }
 /* Keep Streamlit content above the decorative background */
