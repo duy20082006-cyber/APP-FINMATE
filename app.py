@@ -6394,5 +6394,111 @@ html body [data-testid="stToolbar"] {position:relative !important;z-index:2 !imp
 @media(prefers-reduced-motion:reduce) {
   html body::before,html body::after {animation:none !important;}
 }
+
+/* =========================================================
+   FINLIFE 2.7 — VISIBLE AURORA LAYERS (STACKING FIX)
+   The previous layers used z-index:-1 inside an opaque Streamlit
+   container, so they were painted behind the container background.
+   These layers are now attached to .stApp at z-index:0, while the
+   actual Streamlit content is explicitly lifted above them.
+   ========================================================= */
+html, body, [data-testid="stAppViewContainer"] {
+  background: transparent !important;
+}
+html body .stApp {
+  position: relative !important;
+  isolation: isolate !important;
+  min-height: 100vh !important;
+  overflow-x: hidden !important;
+  background:
+    radial-gradient(ellipse at 10% 12%, rgba(26,112,225,.30), transparent 38%),
+    radial-gradient(ellipse at 88% 20%, rgba(0,190,190,.22), transparent 36%),
+    radial-gradient(ellipse at 62% 92%, rgba(116,72,220,.20), transparent 42%),
+    linear-gradient(135deg,#071326 0%,#0b1b36 48%,#07182a 100%) !important;
+}
+/* Aurora ribbons: visibly moving broad light fields */
+html body .stApp::before {
+  content: "" !important;
+  position: fixed !important;
+  inset: -24% !important;
+  z-index: 0 !important;
+  display: block !important;
+  pointer-events: none !important;
+  opacity: .88 !important;
+  background:
+    radial-gradient(ellipse 42% 25% at 14% 32%, rgba(22,151,255,.34), transparent 72%),
+    radial-gradient(ellipse 38% 30% at 78% 24%, rgba(0,224,211,.30), transparent 72%),
+    radial-gradient(ellipse 40% 27% at 60% 78%, rgba(135,85,255,.27), transparent 74%),
+    radial-gradient(ellipse 30% 24% at 28% 86%, rgba(0,190,180,.20), transparent 72%),
+    linear-gradient(115deg, transparent 28%, rgba(61,177,255,.075) 43%, rgba(124,104,255,.09) 51%, transparent 68%);
+  background-size: 145% 145%, 155% 155%, 150% 150%, 160% 160%, 220% 220%;
+  filter: blur(16px) saturate(1.35);
+  transform: translate3d(0,0,0);
+  animation: fl27Aurora 18s ease-in-out infinite alternate !important;
+  will-change: transform, background-position, filter;
+}
+/* Particle field, moving grid, and diagonal light beam */
+html body .stApp::after {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  display: block !important;
+  pointer-events: none !important;
+  opacity: .62 !important;
+  background-image:
+    radial-gradient(circle, rgba(125,231,255,.95) 0 1.5px, transparent 2.8px),
+    radial-gradient(circle, rgba(255,218,145,.86) 0 1.2px, transparent 2.7px),
+    radial-gradient(circle, rgba(178,151,255,.88) 0 1.5px, transparent 3px),
+    repeating-linear-gradient(118deg, transparent 0 86px, rgba(133,190,255,.055) 87px 88px),
+    linear-gradient(112deg, transparent 0%, transparent 38%, rgba(93,219,255,.12) 48%, rgba(151,116,255,.10) 52%, transparent 63%, transparent 100%);
+  background-size: 250px 230px, 330px 300px, 430px 390px, auto, 240% 100%;
+  background-position: 0 0, 100px 80px, 220px 130px, center, -130% 0;
+  animation: fl27Particles 32s linear infinite, fl27Beam 13s ease-in-out infinite !important;
+  will-change: background-position, opacity;
+}
+@keyframes fl27Aurora {
+  0% { transform: translate3d(-2.5%,1%,0) scale(1); background-position: 0% 20%,100% 0%,45% 100%,0% 70%,0% 0%; filter:blur(16px) hue-rotate(0deg) saturate(1.25); }
+  50% { transform: translate3d(2%, -1.5%,0) scale(1.06); background-position: 28% 48%,72% 32%,75% 58%,30% 35%,55% 0%; filter:blur(20px) hue-rotate(15deg) saturate(1.55); }
+  100% { transform: translate3d(-1%,2%,0) scale(1.035); background-position: 60% 5%,45% 65%,20% 35%,75% 20%,100% 0%; filter:blur(17px) hue-rotate(-12deg) saturate(1.38); }
+}
+@keyframes fl27Particles {
+  from { background-position: 0 0,100px 80px,220px 130px,center,-130% 0; }
+  to { background-position: 190px -150px,-120px 210px,310px -180px,center,130% 0; }
+}
+@keyframes fl27Beam {
+  0%,18% { opacity:.34; }
+  55% { opacity:.68; }
+  100% { opacity:.42; }
+}
+/* Keep every real control and page section above the animated layers. */
+html body .stApp > header,
+html body .stApp [data-testid="stAppViewContainer"],
+html body .stApp [data-testid="stAppViewContainer"] > .main,
+html body .stApp [data-testid="stMain"],
+html body .stApp [data-testid="stSidebar"],
+html body .stApp [data-testid="stHeader"],
+html body .stApp [data-testid="stToolbar"] {
+  position: relative !important;
+  z-index: 1 !important;
+}
+html body .stApp [data-testid="stAppViewContainer"] {
+  background: transparent !important;
+}
+/* Keep the login panels legible while allowing ambient light around them. */
+html body .stApp .profile-intro-card,
+html body .stApp .profile-info-note,
+html body .stApp [data-testid="stForm"],
+html body .stApp .neon-card {
+  backdrop-filter: blur(5px);
+}
+@media (max-width: 760px) {
+  html body .stApp::before { opacity: .66 !important; filter: blur(18px) saturate(1.25); animation-duration: 26s !important; }
+  html body .stApp::after { opacity: .36 !important; animation-duration: 48s,18s !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  html body .stApp::before, html body .stApp::after { animation: none !important; }
+}
+
 </style>
 """, unsafe_allow_html=True)
