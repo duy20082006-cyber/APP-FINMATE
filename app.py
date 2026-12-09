@@ -3107,6 +3107,12 @@ CREATE INDEX IF NOT EXISTS idx_calendar_user_date ON calendar_events(user_id, ev
 CREATE INDEX IF NOT EXISTS idx_challenges_user ON saving_challenges(user_id);
 CREATE INDEX IF NOT EXISTS idx_tool_records_user_created ON tool_records(user_id, created_at DESC);
 
+CREATE TABLE IF NOT EXISTS admin_audit_logs (
+    id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
+    action TEXT NOT NULL,
+    created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+);
+CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_at DESC);
 
 """
 
@@ -3221,11 +3227,21 @@ def profile_access_screen():
                     admin_password=st.text_input("Mật khẩu Admin",type="password",placeholder="Nhập mật khẩu quản trị")
                     admin_submitted=st.form_submit_button("Đăng nhập Admin",type="primary",use_container_width=True)
                 if admin_submitted:
-                    expected_password = str(st.secrets.get("ADMIN_PASSWORD", "804271936508"))
-                    if secrets.compare_digest(str(admin_password), expected_password):
+                    expected_password = str(st.secrets.get("ADMIN_PASSWORD", ""))
+                    if not expected_password:
+                        st.error("Chưa cấu hình ADMIN_PASSWORD trong Streamlit Secrets.")
+                    elif secrets.compare_digest(str(admin_password), expected_password):
                         st.session_state["is_admin"] = True
+                        try:
+                            db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thành công"])
+                        except Exception:
+                            pass
                         st.rerun()
                     else:
+                        try:
+                            db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thất bại"])
+                        except Exception:
+                            pass
                         st.error("Mật khẩu Admin không chính xác.")
             elif mode=="Tạo hồ sơ mới":
                 with st.form("create_personal_profile_form"):
@@ -3270,33 +3286,196 @@ def profile_access_screen():
             st.markdown('<div class="profile-small-note">💡 <b>Mẹo:</b> Sau khi tạo hồ sơ, hãy sao chép mã được cấp và lưu ở nơi an toàn. Nếu đang ở trong hồ sơ nhưng mất mã, bạn có thể cấp lại mã trong thanh bên.</div>',unsafe_allow_html=True)
 
 
+def _admin_query(query, params=None, fetch="all"):
+    """Run an admin read-only query; return an empty result if an optional table is unavailable."""
+    try:
+        result = db_execute(query, params or [], fetch=fetch)
+        if fetch == "one":
+            return result or {}
+        return result or []
+    except Exception:
+        return {} if fetch == "one" else []
+
+
+def _admin_count(table_name):
+    # Table names are internal constants, never user input.
+    row = _admin_query(f"SELECT COUNT(*) AS n FROM {table_name}", fetch="one")
+    return int(row.get("n") or 0)
+
+
 def admin_dashboard():
-    """Read-only system overview; admin is kept separate from personal profiles."""
+    """Read-only administration console. Personal notes, access codes and transaction titles are not exposed."""
     st.markdown("# 🛡️ FINLIFE ADMIN")
-    st.caption("Khu vực quản trị hệ thống • Chỉ hiển thị số liệu tổng quan")
-    if st.button("Đăng xuất Admin", key="finlife_admin_logout"):
-        st.session_state.pop("is_admin", None)
-        st.rerun()
+    st.caption("Trung tâm quản trị • Thống kê tổng hợp • Chỉ đọc dữ liệu nghiệp vụ")
+    top_left, top_right = st.columns([5, 1])
+    with top_right:
+        if st.button("Đăng xuất Admin", key="finlife_admin_logout", use_container_width=True):
+            try:
+                db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng xuất"])
+            except Exception:
+                pass
+            st.session_state.pop("is_admin", None)
+            st.rerun()
+
     try:
         ensure_database_schema_once()
+        started = datetime.now()
         db_execute("SELECT 1 AS ok", fetch="one")
-        users = db_execute("SELECT COUNT(*) AS n FROM users", fetch="one") or {"n": 0}
-        profiles = db_execute("SELECT COUNT(*) AS n FROM profiles", fetch="one") or {"n": 0}
-        transactions = db_execute("SELECT COUNT(*) AS n FROM transactions", fetch="one") or {"n": 0}
-        income = db_execute("SELECT COALESCE(SUM(amount),0) AS n FROM transactions WHERE kind='income'", fetch="one") or {"n": 0}
-        expense = db_execute("SELECT COALESCE(SUM(amount),0) AS n FROM transactions WHERE kind='expense'", fetch="one") or {"n": 0}
-        c1,c2,c3=st.columns(3)
-        c1.metric("Tài khoản", f"{int(users.get('n') or 0):,}")
-        c2.metric("Hồ sơ", f"{int(profiles.get('n') or 0):,}")
-        c3.metric("Giao dịch", f"{int(transactions.get('n') or 0):,}")
-        st.subheader("Tổng quan giao dịch toàn hệ thống")
-        c4,c5=st.columns(2)
-        c4.metric("Tổng thu", money(safe_float(income.get("n"))))
-        c5.metric("Tổng chi", money(safe_float(expense.get("n"))))
-        st.info("Admin chỉ xem số liệu tổng hợp. Không hiển thị mã truy cập hoặc chi tiết giao dịch cá nhân.")
+        db_latency_ms = (datetime.now() - started).total_seconds() * 1000
     except Exception as exc:
-        st.error("Không thể tải thống kê hệ thống. Hãy kiểm tra cấu hình database trong Streamlit Secrets.")
+        st.error("Không thể kết nối cơ sở dữ liệu FINLIFE.")
         st.caption(f"{type(exc).__name__}: {exc}")
+        return
+
+    # Date filter shared by analytics sections.
+    f1, f2, f3 = st.columns([1, 1, 1.4])
+    today = date.today()
+    with f1:
+        period = st.selectbox("Khoảng thời gian", ["7 ngày", "30 ngày", "90 ngày", "365 ngày", "Toàn bộ"], index=1, key="admin_period")
+    with f2:
+        start_date = today - timedelta(days={"7 ngày": 7, "30 ngày": 30, "90 ngày": 90, "365 ngày": 365, "Toàn bộ": 36500}[period])
+        st.metric("Từ ngày", start_date.strftime("%d/%m/%Y") if period != "Toàn bộ" else "Toàn bộ dữ liệu")
+    with f3:
+        st.metric("Đến ngày", today.strftime("%d/%m/%Y"))
+    date_clause = "" if period == "Toàn bộ" else " AND date(transaction_date) >= date(?) AND date(transaction_date) <= date(?)"
+    date_params = [] if period == "Toàn bộ" else [start_date.isoformat(), today.isoformat()]
+
+    users_n = _admin_count("users")
+    profiles_n = _admin_count("profiles")
+    tx_total = _admin_query("SELECT COUNT(*) AS n FROM transactions WHERE 1=1" + date_clause, date_params, "one").get("n", 0)
+    income_row = _admin_query("SELECT COALESCE(SUM(amount),0) AS n FROM transactions WHERE kind='income'" + date_clause, date_params, "one")
+    expense_row = _admin_query("SELECT COALESCE(SUM(amount),0) AS n FROM transactions WHERE kind='expense'" + date_clause, date_params, "one")
+    income_total = safe_float(income_row.get("n"))
+    expense_total = safe_float(expense_row.get("n"))
+    active_users = _admin_query("SELECT COUNT(DISTINCT user_id) AS n FROM transactions WHERE 1=1" + date_clause, date_params, "one").get("n", 0)
+    new_users = _admin_query("SELECT COUNT(*) AS n FROM users WHERE date(created_at) >= date(?)", [start_date.isoformat()], "one").get("n", 0)
+
+    st.subheader("Tổng quan hệ thống")
+    k1,k2,k3,k4 = st.columns(4)
+    k1.metric("Tài khoản", f"{users_n:,}")
+    k2.metric("Hồ sơ", f"{profiles_n:,}")
+    k3.metric("Giao dịch trong kỳ", f"{int(tx_total or 0):,}")
+    k4.metric("Người dùng có giao dịch", f"{int(active_users or 0):,}")
+    k5,k6,k7,k8 = st.columns(4)
+    k5.metric("Người dùng mới", f"{int(new_users or 0):,}")
+    k6.metric("Tổng thu", money(income_total))
+    k7.metric("Tổng chi", money(expense_total))
+    k8.metric("Dòng tiền ròng", money(income_total-expense_total), delta=money(income_total-expense_total))
+
+    tabs = st.tabs(["📊 Tổng quan", "👥 Người dùng", "💰 Tài chính", "🧩 Tính năng", "🖥️ Hệ thống", "📁 Báo cáo", "🔐 Bảo mật"])
+
+    with tabs[0]:
+        st.subheader("Xu hướng giao dịch")
+        trend = _admin_query("""SELECT date(transaction_date) AS ngay,
+            SUM(CASE WHEN kind='income' THEN amount ELSE 0 END) AS thu,
+            SUM(CASE WHEN kind='expense' THEN amount ELSE 0 END) AS chi,
+            COUNT(*) AS so_giao_dich
+            FROM transactions WHERE 1=1""" + date_clause + " GROUP BY date(transaction_date) ORDER BY ngay", date_params)
+        if trend:
+            trend_df = pd.DataFrame(trend)
+            trend_df["ngay"] = pd.to_datetime(trend_df["ngay"], errors="coerce")
+            st.plotly_chart(px.line(trend_df, x="ngay", y=["thu", "chi"], markers=True, title="Thu nhập và chi tiêu theo ngày"), use_container_width=True)
+            st.plotly_chart(px.bar(trend_df, x="ngay", y="so_giao_dich", title="Số giao dịch theo ngày"), use_container_width=True)
+        else:
+            st.info("Chưa có dữ liệu giao dịch trong khoảng thời gian đã chọn.")
+        c1,c2 = st.columns(2)
+        c1.metric("Mục tiêu tiết kiệm", _admin_count("goals"))
+        c2.metric("Thử thách tiết kiệm", _admin_count("saving_challenges"))
+
+    with tabs[1]:
+        st.subheader("Quản lý và mức độ hoạt động tài khoản")
+        user_rows = _admin_query("""SELECT u.display_name AS ten_hien_thi, date(u.created_at) AS ngay_tao,
+            COUNT(DISTINCT t.id) AS so_giao_dich,
+            MAX(date(t.transaction_date)) AS giao_dich_gan_nhat
+            FROM users u LEFT JOIN transactions t ON t.user_id=u.id
+            GROUP BY u.id, u.display_name, u.created_at ORDER BY u.created_at DESC LIMIT 500""")
+        if user_rows:
+            users_df = pd.DataFrame(user_rows)
+            search_user = st.text_input("Tìm theo tên hiển thị", key="admin_user_search")
+            if search_user.strip():
+                users_df = users_df[users_df["ten_hien_thi"].fillna("").str.contains(search_user.strip(), case=False, na=False)]
+            st.caption("Chỉ hiển thị tên, ngày tạo và số liệu hoạt động; không hiển thị email, mã truy cập hoặc ghi chú cá nhân.")
+            st.dataframe(users_df, use_container_width=True, hide_index=True)
+        else:
+            st.info("Chưa có tài khoản để hiển thị.")
+
+    with tabs[2]:
+        st.subheader("Phân tích thu – chi")
+        c1,c2 = st.columns(2)
+        c1.metric("Tổng thu trong kỳ", money(income_total))
+        c2.metric("Tổng chi trong kỳ", money(expense_total))
+        category_rows = _admin_query("""SELECT category AS danh_muc, kind AS loai, SUM(amount) AS tong_tien, COUNT(*) AS so_lan
+            FROM transactions WHERE 1=1""" + date_clause + " GROUP BY category, kind ORDER BY tong_tien DESC", date_params)
+        if category_rows:
+            category_df = pd.DataFrame(category_rows)
+            st.plotly_chart(px.bar(category_df, x="danh_muc", y="tong_tien", color="loai", barmode="group", title="Giá trị theo danh mục"), use_container_width=True)
+            st.dataframe(category_df, use_container_width=True, hide_index=True)
+        debt_row = _admin_query("SELECT COALESCE(SUM(current_balance),0) AS balance, COUNT(*) AS n FROM debt_accounts", fetch="one")
+        goal_row = _admin_query("SELECT COALESCE(SUM(target_amount),0) AS target, COALESCE(SUM(saved_amount),0) AS saved, COUNT(*) AS n FROM goals", fetch="one")
+        b1,b2,b3 = st.columns(3)
+        b1.metric("Dư nợ được ghi nhận", money(safe_float(debt_row.get("balance"))))
+        b2.metric("Tổng mục tiêu", int(goal_row.get("n") or 0))
+        b3.metric("Đã tích lũy cho mục tiêu", money(safe_float(goal_row.get("saved"))))
+
+    with tabs[3]:
+        st.subheader("Mức độ sử dụng các công cụ")
+        feature_tables = {
+            "Expense Tracker": ("transactions", "Giao dịch"),
+            "Ngân sách": ("budgets", "Ngân sách"),
+            "Dream Goals": ("goals", "Mục tiêu"),
+            "Freelancer Clients": ("freelancer_clients", "Khách hàng freelancer"),
+            "Freelancer Projects": ("freelancer_projects", "Dự án freelancer"),
+            "Financial Calendar": ("calendar_events", "Sự kiện lịch"),
+            "Saving Challenge": ("saving_challenges", "Thử thách tiết kiệm"),
+            "AI / Công cụ tài chính": ("tool_records", "Lượt lưu công cụ"),
+            "Debt Management": ("debt_accounts", "Hồ sơ khoản nợ"),
+            "Financial Habit Tracker": ("financial_habits", "Thói quen tài chính"),
+            "Habit Logs": ("habit_logs", "Lượt ghi nhận thói quen"),
+        }
+        feature_data = [{"Tính năng": label, "Số bản ghi": _admin_count(table)} for label, (table, _) in feature_tables.items()]
+        feature_df = pd.DataFrame(feature_data).sort_values("Số bản ghi", ascending=False)
+        st.plotly_chart(px.bar(feature_df, x="Tính năng", y="Số bản ghi", title="Mức độ sử dụng tính năng"), use_container_width=True)
+        st.dataframe(feature_df, use_container_width=True, hide_index=True)
+        st.caption("Số liệu là số bản ghi hiện có trong cơ sở dữ liệu, không phải số người dùng duy nhất.")
+
+    with tabs[4]:
+        st.subheader("Sức khỏe vận hành")
+        health1,health2,health3 = st.columns(3)
+        health1.metric("Database", "Kết nối tốt", delta="Online")
+        health2.metric("Độ trễ truy vấn", f"{db_latency_ms:.1f} ms")
+        health3.metric("Bản ghi giao dịch", f"{_admin_count('transactions'):,}")
+        table_names = ["users", "profiles", "transactions", "budgets", "goals", "calendar_events", "saving_challenges", "tool_records", "debt_accounts", "financial_habits", "habit_logs"]
+        table_health = pd.DataFrame([{"Bảng dữ liệu": name, "Số bản ghi": _admin_count(name), "Trạng thái": "Sẵn sàng"} for name in table_names])
+        st.dataframe(table_health, use_container_width=True, hide_index=True)
+        st.info("Streamlit Community Cloud không cung cấp đầy đủ chỉ số CPU/RAM hoặc uptime tiến trình qua app. Màn hình này chỉ báo cáo trạng thái truy vấn và dữ liệu mà ứng dụng có thể kiểm tra.")
+
+    with tabs[5]:
+        st.subheader("Xuất báo cáo")
+        report_rows = _admin_query("""SELECT date(transaction_date) AS ngay, kind AS loai, category AS danh_muc,
+            SUM(amount) AS tong_tien, COUNT(*) AS so_giao_dich
+            FROM transactions WHERE 1=1""" + date_clause + " GROUP BY date(transaction_date), kind, category ORDER BY ngay DESC", date_params)
+        if report_rows:
+            report_df = pd.DataFrame(report_rows)
+            st.dataframe(report_df, use_container_width=True, hide_index=True)
+            st.download_button("⬇️ Tải báo cáo giao dịch (CSV)", report_df.to_csv(index=False).encode("utf-8-sig"), file_name=f"finlife_report_{today.isoformat()}.csv", mime="text/csv", use_container_width=True)
+        else:
+            st.info("Chưa có dữ liệu để xuất báo cáo.")
+        summary_df = pd.DataFrame([{"Chỉ số": "Tài khoản", "Giá trị": users_n}, {"Chỉ số": "Hồ sơ", "Giá trị": profiles_n}, {"Chỉ số": "Giao dịch trong kỳ", "Giá trị": int(tx_total or 0)}, {"Chỉ số": "Tổng thu", "Giá trị": income_total}, {"Chỉ số": "Tổng chi", "Giá trị": expense_total}, {"Chỉ số": "Dòng tiền ròng", "Giá trị": income_total-expense_total}])
+        st.download_button("⬇️ Tải báo cáo tổng quan (CSV)", summary_df.to_csv(index=False).encode("utf-8-sig"), file_name=f"finlife_summary_{today.isoformat()}.csv", mime="text/csv", use_container_width=True)
+
+    with tabs[6]:
+        st.subheader("Bảo mật và quyền riêng tư")
+        st.success("Admin đang ở chế độ chỉ đọc. Không có thao tác xóa, sửa hoặc xem mã truy cập hồ sơ.")
+        st.markdown("**Các giới hạn hiện tại**")
+        st.markdown("- Không hiển thị email, mã hồ sơ, mật khẩu băm hoặc ghi chú cá nhân.\n- Không hiển thị tiêu đề, nội dung ghi chú hoặc chứng từ giao dịch riêng lẻ.\n- Các báo cáo tài chính chỉ ở dạng tổng hợp theo thời gian và danh mục.\n- Nhật ký đăng nhập Admin chưa được lưu bền vững; có thể bổ sung bảng audit riêng ở giai đoạn tiếp theo.")
+        st.subheader("Nhật ký truy cập Admin")
+        audit_rows = _admin_query("SELECT action AS thao_tac, created_at AS thoi_gian FROM admin_audit_logs ORDER BY created_at DESC LIMIT 100")
+        if audit_rows:
+            st.dataframe(pd.DataFrame(audit_rows), use_container_width=True, hide_index=True)
+        else:
+            st.info("Chưa có nhật ký Admin.")
+        st.caption("Mật khẩu Admin được lưu trong Streamlit Secrets, không đưa vào GitHub.")
+
 
 
 # Admin session is independent of the regular personal-profile session.
