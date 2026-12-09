@@ -6847,3 +6847,124 @@ body::before, body::after { content:none !important; display:none !important; }
 
 </style>
 """, unsafe_allow_html=True)
+
+
+# =========================================================
+# FINLIFE 3.2 — VISIBLE FULL-PAGE AURORA (FINAL OVERRIDE)
+# Uses BODY-level fixed layers so Streamlit containers cannot cover them.
+# Decorative layers remain behind the app and never intercept interaction.
+# =========================================================
+st.markdown(r"""
+<style>
+html, body {
+  min-height:100% !important;
+  background:#071326 !important;
+}
+html body {
+  position:relative !important;
+  isolation:isolate !important;
+  overflow-x:hidden !important;
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(21,62,111,.42), transparent 58%),
+    linear-gradient(135deg,#071326 0%,#0a1b35 48%,#08172c 100%) !important;
+}
+/* Make Streamlit's page shells transparent; content cards retain their own fills. */
+html body #root {
+  position:relative !important;
+  z-index:1 !important;
+  min-height:100vh !important;
+  background:transparent !important;
+}
+html body #root > .stApp,
+html body #root .stApp,
+html body #root [data-testid="stAppViewContainer"],
+html body #root [data-testid="stMain"],
+html body #root [data-testid="stMainBlockContainer"],
+html body #root [data-testid="stAppViewContainer"] > .main,
+html body #root .block-container {
+  background:transparent !important;
+}
+/* Layer 1: broad, unmistakable aurora ribbons. */
+html body::before {
+  content:"" !important;
+  position:fixed !important;
+  inset:-32vh -24vw !important;
+  z-index:0 !important;
+  display:block !important;
+  pointer-events:none !important;
+  opacity:.88 !important;
+  background:
+    radial-gradient(ellipse 38% 26% at 14% 28%,rgba(22,126,255,.48),transparent 74%),
+    radial-gradient(ellipse 34% 30% at 78% 20%,rgba(0,225,211,.38),transparent 73%),
+    radial-gradient(ellipse 42% 30% at 68% 78%,rgba(111,72,255,.34),transparent 74%),
+    radial-gradient(ellipse 36% 28% at 22% 82%,rgba(0,184,210,.30),transparent 72%),
+    linear-gradient(118deg,transparent 20%,rgba(34,139,255,.13) 38%,rgba(0,232,219,.16) 48%,rgba(144,92,255,.14) 58%,transparent 76%);
+  background-size:150% 150%,160% 160%,155% 155%,165% 165%,240% 240%;
+  background-position:0% 10%,100% 0%,75% 100%,0% 80%,-120% 0%;
+  filter:blur(42px) saturate(1.55);
+  transform:translate3d(0,0,0);
+  animation:finlife32Aurora 17s ease-in-out infinite alternate !important;
+  will-change:transform,background-position,filter;
+}
+/* Layer 2: visible moving stars, fine fintech grid and a traveling light beam. */
+html body::after {
+  content:"" !important;
+  position:fixed !important;
+  inset:0 !important;
+  z-index:0 !important;
+  display:block !important;
+  pointer-events:none !important;
+  opacity:.68 !important;
+  background-image:
+    radial-gradient(circle,rgba(125,235,255,.98) 0 1.7px,transparent 3.6px),
+    radial-gradient(circle,rgba(255,218,145,.95) 0 1.5px,transparent 3.4px),
+    radial-gradient(circle,rgba(186,164,255,.92) 0 1.6px,transparent 3.5px),
+    repeating-linear-gradient(125deg,transparent 0 82px,rgba(117,190,255,.065) 83px 84px),
+    linear-gradient(108deg,transparent 0%,transparent 35%,rgba(75,220,255,.20) 47%,rgba(169,125,255,.17) 53%,transparent 67%,transparent 100%);
+  background-size:220px 205px,290px 265px,370px 340px,auto,260% 100%;
+  background-position:0 0,90px 55px,210px 125px,center,-150% 0;
+  animation:finlife32Stars 25s linear infinite,finlife32Beam 12s ease-in-out infinite !important;
+  will-change:background-position,opacity;
+}
+@keyframes finlife32Aurora {
+  0% {transform:translate3d(-3%,1%,0) scale(1);background-position:0% 10%,100% 0%,75% 100%,0% 80%,-120% 0%;filter:blur(42px) hue-rotate(0deg) saturate(1.5);}
+  50% {transform:translate3d(2%,-2%,0) scale(1.08);background-position:38% 55%,62% 35%,88% 52%,34% 25%,30% 50%;filter:blur(48px) hue-rotate(22deg) saturate(1.9);}
+  100% {transform:translate3d(-1%,2%,0) scale(1.04);background-position:72% 5%,28% 75%,15% 25%,82% 15%,140% 100%;filter:blur(44px) hue-rotate(-14deg) saturate(1.7);}
+}
+@keyframes finlife32Stars {
+  from {background-position:0 0,90px 55px,210px 125px,center,-150% 0;}
+  to {background-position:230px -190px,-170px 230px,350px -210px,center,150% 0;}
+}
+@keyframes finlife32Beam {
+  0%,12% {opacity:.42;}
+  55% {opacity:.78;}
+  100% {opacity:.48;}
+}
+/* Explicit stacking: every app element stays above the decorative canvas. */
+html body #root > .stApp,
+html body #root [data-testid="stAppViewContainer"],
+html body #root [data-testid="stMain"],
+html body #root [data-testid="stHeader"],
+html body #root [data-testid="stToolbar"],
+html body #root [data-testid="stSidebar"] {
+  position:relative !important;
+  z-index:1 !important;
+}
+/* Preserve contrast on cards and form surfaces. */
+html body #root .profile-intro-card,
+html body #root .profile-info-note,
+html body #root [data-testid="stForm"],
+html body #root [data-testid="stExpander"],
+html body #root [data-testid="stMetric"],
+html body #root [data-testid="stVerticalBlockBorderWrapper"] > div {
+  backdrop-filter:blur(10px) saturate(1.08);
+}
+@media (max-width:760px) {
+  html body::before {opacity:.72 !important;filter:blur(38px) saturate(1.45);animation-duration:22s !important;}
+  html body::after {opacity:.48 !important;animation-duration:34s,15s !important;}
+}
+@media (prefers-reduced-motion:reduce) {
+  html body::before,html body::after {animation:none !important;}
+}
+</style>
+""", unsafe_allow_html=True)
