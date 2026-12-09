@@ -6610,3 +6610,131 @@ html body .stApp [data-testid="stToolbar"] {
 }
 </style>
 """, unsafe_allow_html=True)
+
+# =========================================================
+# FINLIFE 3.0 — FULL-PAGE AMBIENT AURORA BACKGROUND
+# Background is attached to BODY (not .stApp cards), so it remains
+# visible in the page gutters and empty spaces while every content
+# panel stays above it with its own solid/translucent surface.
+# =========================================================
+st.markdown("""
+<style>
+/* Keep the actual page shell transparent so the body-level canvas can show. */
+html, body {
+  min-height: 100% !important;
+  background: #071326 !important;
+}
+body {
+  position: relative !important;
+  isolation: isolate !important;
+  background:
+    radial-gradient(ellipse at 8% 8%, rgba(31,91,177,.30), transparent 38%),
+    radial-gradient(ellipse at 92% 14%, rgba(0,143,157,.22), transparent 34%),
+    radial-gradient(ellipse at 52% 100%, rgba(88,54,160,.20), transparent 42%),
+    linear-gradient(135deg,#071326 0%,#0a1930 48%,#071426 100%) !important;
+}
+/* Aurora color clouds — visible around cards, not painted over their text. */
+body::before {
+  content: "" !important;
+  position: fixed !important;
+  inset: -22vh -18vw !important;
+  z-index: 0 !important;
+  display: block !important;
+  pointer-events: none !important;
+  opacity: .92 !important;
+  background:
+    radial-gradient(ellipse 38% 28% at 12% 24%, rgba(0,151,255,.34) 0%, rgba(0,151,255,.12) 48%, transparent 76%),
+    radial-gradient(ellipse 34% 30% at 86% 22%, rgba(0,224,205,.30) 0%, rgba(0,190,205,.10) 48%, transparent 76%),
+    radial-gradient(ellipse 40% 30% at 68% 82%, rgba(137,82,255,.28) 0%, rgba(115,70,220,.10) 50%, transparent 78%),
+    radial-gradient(ellipse 30% 24% at 22% 88%, rgba(0,203,190,.20) 0%, transparent 76%);
+  background-size: 150% 150%, 160% 160%, 155% 155%, 165% 165%;
+  filter: blur(34px) saturate(1.45);
+  transform: translate3d(0,0,0);
+  animation: flBodyAurora 25s ease-in-out infinite alternate !important;
+  will-change: transform, background-position, filter;
+}
+/* Fine particles, faint digital mesh and a slow diagonal light trail. */
+body::after {
+  content: "" !important;
+  position: fixed !important;
+  inset: 0 !important;
+  z-index: 0 !important;
+  display: block !important;
+  pointer-events: none !important;
+  opacity: .42 !important;
+  background-image:
+    radial-gradient(circle, rgba(126,229,255,.92) 0 1.25px, transparent 2.8px),
+    radial-gradient(circle, rgba(255,218,148,.78) 0 1px, transparent 2.6px),
+    radial-gradient(circle, rgba(185,157,255,.86) 0 1.2px, transparent 2.8px),
+    repeating-linear-gradient(125deg, transparent 0 112px, rgba(120,174,245,.035) 113px 114px),
+    linear-gradient(112deg, transparent 0%, transparent 39%, rgba(76,206,255,.11) 48%, rgba(155,116,255,.09) 53%, transparent 64%, transparent 100%);
+  background-size: 260px 240px, 340px 310px, 430px 390px, auto, 260% 100%;
+  background-position: 0 0, 100px 60px, 230px 130px, center, -145% 0;
+  animation: flBodyParticles 42s linear infinite, flBodyLightSweep 18s ease-in-out infinite !important;
+  will-change: background-position, opacity;
+}
+@keyframes flBodyAurora {
+  0% {
+    transform: translate3d(-2.5%,1%,0) scale(1);
+    background-position: 0% 20%,100% 0%,35% 100%,0% 80%;
+    filter: blur(34px) hue-rotate(0deg) saturate(1.35);
+  }
+  50% {
+    transform: translate3d(2%,-1.5%,0) scale(1.055);
+    background-position: 35% 48%,68% 30%,78% 58%,35% 28%;
+    filter: blur(39px) hue-rotate(13deg) saturate(1.6);
+  }
+  100% {
+    transform: translate3d(-1%,2%,0) scale(1.025);
+    background-position: 68% 8%,35% 72%,18% 28%,78% 16%;
+    filter: blur(35px) hue-rotate(-11deg) saturate(1.45);
+  }
+}
+@keyframes flBodyParticles {
+  from { background-position: 0 0,100px 60px,230px 130px,center,-145% 0; }
+  to { background-position: 180px -145px,-120px 190px,300px -170px,center,145% 0; }
+}
+@keyframes flBodyLightSweep {
+  0%,18% { opacity: .28; }
+  55% { opacity: .52; }
+  100% { opacity: .32; }
+}
+/* Lift Streamlit's root above the background; keep shell layers transparent. */
+#root {
+  position: relative !important;
+  z-index: 1 !important;
+  min-height: 100vh !important;
+  background: transparent !important;
+}
+html body #root .stApp,
+html body #root [data-testid="stAppViewContainer"],
+html body #root [data-testid="stMain"],
+html body #root [data-testid="stAppViewContainer"] > .main,
+html body #root [data-testid="stMainBlockContainer"],
+html body #root .block-container {
+  background: transparent !important;
+}
+/* Keep the sidebar legible while allowing the page-wide glow around it. */
+html body #root [data-testid="stSidebar"] {
+  background: linear-gradient(180deg,rgba(13,27,54,.97),rgba(7,18,37,.98)) !important;
+  border-right: 1px solid rgba(91,135,203,.32) !important;
+}
+/* Content surfaces retain stronger contrast than the animated backdrop. */
+html body #root [data-testid="stForm"],
+html body #root [data-testid="stExpander"],
+html body #root .neon-card,
+html body #root .profile-intro-card,
+html body #root .profile-info-note,
+html body #root [data-testid="stMetric"],
+html body #root [data-testid="stVerticalBlockBorderWrapper"] > div {
+  backdrop-filter: blur(8px);
+}
+@media (max-width: 760px) {
+  body::before { opacity: .72 !important; filter: blur(38px) saturate(1.3); animation-duration: 32s !important; }
+  body::after { opacity: .25 !important; animation-duration: 55s,24s !important; }
+}
+@media (prefers-reduced-motion: reduce) {
+  body::before, body::after { animation: none !important; }
+}
+</style>
+""", unsafe_allow_html=True)
