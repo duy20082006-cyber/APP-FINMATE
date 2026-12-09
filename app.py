@@ -3327,18 +3327,27 @@ def admin_dashboard():
         st.caption(f"{type(exc).__name__}: {exc}")
         return
 
-    # Date filter shared by analytics sections.
+    # Date filter shared by analytics sections: forward-looking window from today.
     f1, f2, f3 = st.columns([1, 1, 1.4])
     today = date.today()
+    period_days = {"7 ngày tới": 7, "30 ngày tới": 30, "90 ngày tới": 90, "6 tháng tới": 183, "12 tháng tới": 365}
     with f1:
-        period = st.selectbox("Khoảng thời gian", ["7 ngày", "30 ngày", "90 ngày", "365 ngày", "Toàn bộ"], index=1, key="admin_period")
+        period = st.selectbox(
+            "Khoảng thời gian",
+            list(period_days.keys()),
+            index=4,
+            key="admin_period",
+            help="Khoảng thời gian tính từ hôm nay trở đi; phù hợp để xem các khoản thu/chi dự kiến nếu ứng dụng có lưu ngày tương lai.",
+        )
+    start_date = today
+    end_date = today + timedelta(days=period_days[period])
     with f2:
-        start_date = today - timedelta(days={"7 ngày": 7, "30 ngày": 30, "90 ngày": 90, "365 ngày": 365, "Toàn bộ": 36500}[period])
-        st.metric("Từ ngày", start_date.strftime("%d/%m/%Y") if period != "Toàn bộ" else "Toàn bộ dữ liệu")
+        st.metric("Từ ngày", start_date.strftime("%d/%m/%Y"))
     with f3:
-        st.metric("Đến ngày", today.strftime("%d/%m/%Y"))
-    date_clause = "" if period == "Toàn bộ" else " AND date(transaction_date) >= date(?) AND date(transaction_date) <= date(?)"
-    date_params = [] if period == "Toàn bộ" else [start_date.isoformat(), today.isoformat()]
+        st.metric("Đến ngày", end_date.strftime("%d/%m/%Y"))
+    st.caption("Đang xem khoảng thời gian tương lai. Giao dịch thực tế đã phát sinh trong quá khứ sẽ không nằm trong khoảng lọc này.")
+    date_clause = " AND date(transaction_date) >= date(?) AND date(transaction_date) <= date(?)"
+    date_params = [start_date.isoformat(), end_date.isoformat()]
 
     users_n = _admin_count("users")
     profiles_n = _admin_count("profiles")
@@ -3348,7 +3357,7 @@ def admin_dashboard():
     income_total = safe_float(income_row.get("n"))
     expense_total = safe_float(expense_row.get("n"))
     active_users = _admin_query("SELECT COUNT(DISTINCT user_id) AS n FROM transactions WHERE 1=1" + date_clause, date_params, "one").get("n", 0)
-    new_users = _admin_query("SELECT COUNT(*) AS n FROM users WHERE date(created_at) >= date(?)", [start_date.isoformat()], "one").get("n", 0)
+    new_users = _admin_query("SELECT COUNT(*) AS n FROM users WHERE date(created_at) >= date(?) AND date(created_at) <= date(?)", [start_date.isoformat(), end_date.isoformat()], "one").get("n", 0)
 
     st.subheader("Tổng quan hệ thống")
     k1,k2,k3,k4 = st.columns(4)
