@@ -22,6 +22,9 @@ import plotly.express as px
 import plotly.io as pio
 import streamlit as st
 
+# Fixed Admin password (as requested). Keep repository private to protect it.
+ADMIN_PASSWORD = "804271936508"
+
 # Global dark-fintech chart defaults (also applies to direct px.line/px.bar calls).
 pio.templates.default = "plotly_dark"
 
@@ -3227,10 +3230,7 @@ def profile_access_screen():
                     admin_password=st.text_input("Mật khẩu Admin",type="password",placeholder="Nhập mật khẩu quản trị")
                     admin_submitted=st.form_submit_button("Đăng nhập Admin",type="primary",use_container_width=True)
                 if admin_submitted:
-                    expected_password = str(st.secrets.get("ADMIN_PASSWORD", ""))
-                    if not expected_password:
-                        st.error("Chưa cấu hình ADMIN_PASSWORD trong Streamlit Secrets.")
-                    elif secrets.compare_digest(str(admin_password), expected_password):
+                    if secrets.compare_digest(str(admin_password), ADMIN_PASSWORD):
                         st.session_state["is_admin"] = True
                         try:
                             db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thành công"])
@@ -3483,7 +3483,7 @@ def admin_dashboard():
             st.dataframe(pd.DataFrame(audit_rows), use_container_width=True, hide_index=True)
         else:
             st.info("Chưa có nhật ký Admin.")
-        st.caption("Mật khẩu Admin được lưu trong Streamlit Secrets, không đưa vào GitHub.")
+        st.caption("Mật khẩu Admin được kiểm tra từ cấu hình nội bộ của ứng dụng.")
 
 
 
