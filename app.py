@@ -6311,3 +6311,88 @@ st.markdown("""
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+# =========================================================
+# FINLIFE 2.6.1 — VISIBLE AURORA BACKDROP HOTFIX
+# Stronger page-level layers: visible behind transparent Streamlit content.
+# =========================================================
+st.markdown("""
+<style>
+html, body, #root { background:#071326 !important; }
+html body .stApp,
+html body [data-testid="stAppViewContainer"],
+html body [data-testid="stMain"],
+html body [data-testid="stMainBlockContainer"] {
+  background:transparent !important;
+}
+/* Put two fixed visual layers on BODY itself so Streamlit container stacking
+   cannot bury the aurora behind its own background. */
+html body::before {
+  content:"" !important;
+  position:fixed !important;
+  inset:-18% !important;
+  z-index:0 !important;
+  pointer-events:none !important;
+  opacity:.92 !important;
+  background:
+    radial-gradient(ellipse 48% 38% at 12% 22%, rgba(0,145,255,.34) 0%, rgba(0,145,255,.13) 44%, transparent 76%),
+    radial-gradient(ellipse 42% 34% at 82% 18%, rgba(0,225,210,.29) 0%, rgba(0,190,210,.10) 48%, transparent 78%),
+    radial-gradient(ellipse 48% 38% at 72% 82%, rgba(130,85,255,.27) 0%, rgba(95,75,220,.09) 48%, transparent 78%),
+    radial-gradient(ellipse 38% 32% at 18% 86%, rgba(0,205,190,.22) 0%, transparent 76%),
+    linear-gradient(125deg,#071326 0%,#0a1b35 48%,#07172d 100%) !important;
+  background-size:150% 150%,155% 155%,160% 160%,150% 150%,100% 100% !important;
+  background-position:0% 20%,100% 0%,70% 100%,0% 80%,center !important;
+  filter:saturate(1.28) !important;
+  animation:finlife261Aurora 18s ease-in-out infinite alternate !important;
+  will-change:background-position,filter,transform;
+}
+html body::after {
+  content:"" !important;
+  position:fixed !important;
+  inset:0 !important;
+  z-index:0 !important;
+  pointer-events:none !important;
+  opacity:.58 !important;
+  background-image:
+    radial-gradient(circle,rgba(127,235,255,.95) 0 1.5px,transparent 3px),
+    radial-gradient(circle,rgba(255,218,145,.82) 0 1.4px,transparent 3px),
+    radial-gradient(circle,rgba(179,153,255,.88) 0 1.5px,transparent 3px),
+    repeating-linear-gradient(125deg,transparent 0 105px,rgba(111,190,255,.075) 106px 107px),
+    linear-gradient(112deg,transparent 0 43%,rgba(78,220,255,.12) 49%,rgba(160,120,255,.10) 52%,transparent 61%);
+  background-size:240px 240px,320px 320px,410px 410px,auto,220% 100% !important;
+  background-position:20px 30px,110px 70px,40px 160px,center,-120% 50% !important;
+  animation:finlife261Particles 30s linear infinite,finlife261Sweep 17s ease-in-out infinite !important;
+  will-change:background-position,opacity;
+}
+/* Ensure the app content and all controls remain above the decorative layers. */
+html body .stApp {position:relative !important;z-index:1 !important;isolation:isolate !important;}
+html body [data-testid="stHeader"],
+html body [data-testid="stMain"],
+html body [data-testid="stSidebar"],
+html body [data-testid="stBottom"],
+html body [data-testid="stStatusWidget"],
+html body [data-testid="stToolbar"] {position:relative !important;z-index:2 !important;}
+@keyframes finlife261Aurora {
+  0% {background-position:0% 18%,100% 0%,72% 100%,0% 80%,center;filter:saturate(1.18) hue-rotate(0deg);transform:translate3d(-1%,0,0) scale(1)}
+  50% {background-position:24% 40%,72% 24%,48% 70%,28% 48%,center;filter:saturate(1.42) hue-rotate(9deg);transform:translate3d(1%,-.6%,0) scale(1.025)}
+  100% {background-position:42% 4%,48% 42%,20% 38%,60% 18%,center;filter:saturate(1.3) hue-rotate(-7deg);transform:translate3d(-.5%,.7%,0) scale(1.015)}
+}
+@keyframes finlife261Particles {
+  0% {background-position:20px 30px,110px 70px,40px 160px,center,-120% 50%}
+  100% {background-position:190px -150px,-100px 250px,220px -130px,center,120% 50%}
+}
+@keyframes finlife261Sweep {
+  0%,18% {opacity:.34}
+  50% {opacity:.66}
+  82%,100% {opacity:.40}
+}
+@media(max-width:760px) {
+  html body::before {opacity:.70 !important;animation-duration:28s !important;}
+  html body::after {opacity:.34 !important;animation-duration:42s,22s !important;background-size:280px 280px,360px 360px,440px 440px,auto,220% 100% !important;}
+}
+@media(prefers-reduced-motion:reduce) {
+  html body::before,html body::after {animation:none !important;}
+}
+</style>
+""", unsafe_allow_html=True)
