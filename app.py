@@ -381,7 +381,7 @@ input,textarea,[data-baseweb="select"]>div {background-color:#101d3a!important;c
 .st-key-profile_access_layout [data-testid="stForm"]{background:linear-gradient(145deg,rgba(24,40,78,.98),rgba(12,24,51,.98))!important;border:1px solid #49669e!important;border-radius:19px!important;box-shadow:0 16px 38px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.05);padding:22px!important}
 .st-key-profile_access_layout [data-testid="stTextInput"] label,.st-key-profile_access_layout [data-testid="stTextInput"] label p{color:#f3f7ff!important;font-weight:700!important;opacity:1!important}.st-key-profile_access_layout input{background:#0b1732!important;color:#fff!important;border:1px solid #5874aa!important}.st-key-profile_access_layout input::placeholder{color:#9eb0d0!important;opacity:1!important}
 .st-key-profile_access_layout [data-testid="stFormSubmitButton"] button{background:linear-gradient(105deg,#7656ef,#287fe8)!important;color:white!important;border:1px solid #9d91ff!important;border-radius:12px!important;min-height:46px!important;box-shadow:0 7px 22px rgba(83,102,255,.24);transition:transform .2s,box-shadow .2s}.st-key-profile_access_layout [data-testid="stFormSubmitButton"] button:hover{transform:translateY(-2px);box-shadow:0 10px 28px rgba(83,150,255,.4)}
-.st-key-profile_access_layout [data-testid="stRadio"] [role="radiogroup"]{gap:12px}.st-key-profile_access_layout [data-testid="stExpander"]{background:rgba(16,29,58,.88)!important;border:1px solid #405b8d!important}.st-key-profile_access_layout [data-testid="stExpander"] summary,.st-key-profile_access_layout [data-testid="stExpander"] summary p{color:#f1f6ff!important}
+.st-key-profile_access_layout [data-testid="stRadio"] [role="radiogroup"]{gap:12px}
 .profile-intro-card{background:linear-gradient(145deg,rgba(24,42,82,.84),rgba(11,24,52,.9));border:1px solid #3d578b;border-radius:18px;padding:20px 22px;margin:2px 0 14px;box-shadow:0 12px 30px rgba(0,0,0,.18)}.profile-intro-card h3{margin:0 0 12px;color:#fff;font-size:21px}.profile-intro-card .intro-item{display:flex;align-items:flex-start;gap:10px;color:#e8f2ff;margin:10px 0;font-size:14px;line-height:1.55}.profile-intro-card .intro-icon{width:27px;height:27px;flex:0 0 27px;display:grid;place-items:center;border-radius:9px;background:rgba(78,151,255,.16);border:1px solid rgba(116,184,255,.25)}
 .profile-info-note{background:rgba(39,117,177,.16);border:1px solid rgba(103,184,255,.38);border-radius:13px;padding:13px 15px;color:#e8f4ff;font-size:13px;line-height:1.6;margin:12px 0}.profile-small-note{color:#c5d5ef;font-size:12px;line-height:1.65;margin-top:11px}
 @media(max-width:800px){.profile-access-hero{padding:24px 21px;min-height:235px}.profile-access-hero .sparkline{right:14px;bottom:12px;width:145px;opacity:.5}.profile-access-hero .coin.one{right:18%;top:20px}.profile-access-hero .coin.two{right:9%;top:88px}}
@@ -2154,6 +2154,35 @@ html body .stApp [data-testid="stMetric"]:hover, html body .stApp .neon-card:hov
 @media(max-width:760px){html body .stApp::before{opacity:.20 !important;animation-duration:58s !important}html body .stApp::after{opacity:.13 !important;background-size:100% 100%,100% 100%,360px 360px,620px 220px !important}html body .stApp{animation-duration:48s !important}}
 @media(prefers-reduced-motion:reduce){html body .stApp,html body .stApp::before,html body .stApp::after{animation:none !important;transition:none !important}html body .stApp *{transition:none !important}}
 
+
+/* FINLIFE ambient background: subtle animated light fields, behind all content. */
+html, body, [data-testid="stAppViewContainer"] { background: #08152b !important; }
+[data-testid="stAppViewContainer"] { position: relative; isolation: isolate; }
+[data-testid="stAppViewContainer"]::before {
+  content: ""; position: fixed; inset: -18%; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(ellipse at 12% 18%, rgba(26,126,190,.24) 0%, transparent 34%),
+    radial-gradient(ellipse at 82% 22%, rgba(28,91,166,.22) 0%, transparent 32%),
+    radial-gradient(ellipse at 62% 88%, rgba(0,176,164,.13) 0%, transparent 36%),
+    linear-gradient(125deg, #08152b 0%, #0b1b36 48%, #07172b 100%);
+  background-size: 145% 145%, 150% 150%, 160% 160%, 100% 100%;
+  animation: finlifeAmbientDrift 22s ease-in-out infinite alternate;
+}
+[data-testid="stAppViewContainer"]::after {
+  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  opacity: .16;
+  background-image: radial-gradient(rgba(160,210,255,.42) .7px, transparent .7px);
+  background-size: 34px 34px;
+  mask-image: linear-gradient(135deg, rgba(0,0,0,.55), transparent 70%);
+}
+@keyframes finlifeAmbientDrift {
+  0% { background-position: 0% 0%, 100% 10%, 45% 100%, 0 0; }
+  50% { background-position: 18% 22%, 78% 0%, 65% 75%, 0 0; }
+  100% { background-position: 35% 8%, 60% 28%, 30% 55%, 0 0; }
+}
+@media (prefers-reduced-motion: reduce) {
+  [data-testid="stAppViewContainer"]::before { animation: none !important; }
+}
 </style>
 """, unsafe_allow_html=True)
 
@@ -3269,19 +3298,6 @@ def profile_access_screen():
                         user=open_personal_profile(code)
                         if user:_activate_profile(user)
                         else:st.error("Không tìm thấy hồ sơ. Hãy kiểm tra lại mã bạn đã nhập.")
-                    except Exception as exc:st.error(str(exc))
-            with st.expander("Tôi đã dùng FINANCELIFE phiên bản email/mật khẩu trước đây"):
-                st.caption("Chuyển tài khoản cũ sang mã hồ sơ. Thực hiện một lần; dữ liệu cũ sẽ được giữ theo quy trình chuyển đổi.")
-                with st.form("legacy_account_migration_form"):
-                    old_email=st.text_input("Email tài khoản cũ",key="legacy_email")
-                    old_password=st.text_input("Mật khẩu cũ",type="password",key="legacy_password")
-                    migrate=st.form_submit_button("Chuyển tài khoản cũ sang mã hồ sơ",use_container_width=True)
-                if migrate:
-                    try:
-                        ensure_database_schema_once()
-                        db_execute("SELECT 1 AS ok", fetch="one")
-                        user,code=migrate_legacy_account_to_profile(old_email,old_password)
-                        _activate_profile(user,code)
                     except Exception as exc:st.error(str(exc))
             st.markdown('<div class="profile-small-note">💡 <b>Mẹo:</b> Sau khi tạo hồ sơ, hãy sao chép mã được cấp và lưu ở nơi an toàn. Nếu đang ở trong hồ sơ nhưng mất mã, bạn có thể cấp lại mã trong thanh bên.</div>',unsafe_allow_html=True)
 
