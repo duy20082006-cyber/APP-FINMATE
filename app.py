@@ -6522,3 +6522,91 @@ html body .stApp .neon-card {
 
 </style>
 """, unsafe_allow_html=True)
+
+
+# =========================================================
+# FINLIFE 2.9 — HIGH-VISIBILITY AURORA MOTION OVERRIDE
+# Stronger animated color ribbons and moving light particles.
+# =========================================================
+st.markdown("""
+<style>
+html body .stApp {
+  background:
+    radial-gradient(ellipse at 8% 8%, rgba(20,92,190,.34), transparent 42%),
+    radial-gradient(ellipse at 92% 16%, rgba(0,157,166,.28), transparent 38%),
+    radial-gradient(ellipse at 55% 100%, rgba(104,54,190,.24), transparent 44%),
+    linear-gradient(130deg,#061126 0%,#0a1933 48%,#071d2b 100%) !important;
+}
+html body .stApp::before {
+  content:"" !important;
+  position:fixed !important;
+  inset:-32% -24% !important;
+  z-index:0 !important;
+  display:block !important;
+  pointer-events:none !important;
+  opacity:1 !important;
+  mix-blend-mode:screen !important;
+  background:
+    radial-gradient(ellipse 48% 30% at 14% 28%, rgba(0,145,255,.48) 0%, rgba(0,145,255,.20) 42%, transparent 76%),
+    radial-gradient(ellipse 44% 34% at 82% 22%, rgba(0,235,215,.40) 0%, rgba(0,190,200,.16) 45%, transparent 76%),
+    radial-gradient(ellipse 46% 31% at 62% 82%, rgba(145,82,255,.38) 0%, rgba(115,70,220,.14) 48%, transparent 78%),
+    radial-gradient(ellipse 34% 26% at 24% 88%, rgba(0,210,190,.28) 0%, transparent 76%),
+    linear-gradient(112deg, transparent 24%, rgba(50,170,255,.10) 39%, rgba(150,105,255,.16) 51%, rgba(0,220,205,.10) 60%, transparent 76%);
+  background-size:155% 155%,160% 160%,155% 155%,165% 165%,240% 240%;
+  filter:blur(22px) saturate(1.65);
+  animation:fl29AuroraRibbon 13s ease-in-out infinite alternate !important;
+  will-change:transform,background-position,filter;
+}
+html body .stApp::after {
+  content:"" !important;
+  position:fixed !important;
+  inset:0 !important;
+  z-index:0 !important;
+  display:block !important;
+  pointer-events:none !important;
+  opacity:.82 !important;
+  background-image:
+    radial-gradient(circle,rgba(125,235,255,.98) 0 1.7px,transparent 3px),
+    radial-gradient(circle,rgba(255,218,145,.92) 0 1.4px,transparent 3px),
+    radial-gradient(circle,rgba(185,155,255,.95) 0 1.6px,transparent 3px),
+    repeating-linear-gradient(118deg,transparent 0 86px,rgba(133,190,255,.07) 87px 88px),
+    linear-gradient(110deg,transparent 0%,transparent 34%,rgba(90,220,255,.18) 47%,rgba(165,112,255,.17) 52%,transparent 66%,transparent 100%);
+  background-size:230px 210px,310px 280px,410px 370px,auto,260% 100%;
+  background-position:0 0,100px 80px,220px 130px,center,-140% 0;
+  animation:fl29ParticleDrift 26s linear infinite,fl29LightSweep 10s ease-in-out infinite !important;
+  will-change:background-position,opacity;
+}
+@keyframes fl29AuroraRibbon {
+  0% { transform:translate3d(-3%,1%,0) scale(1); background-position:0% 25%,100% 0%,40% 100%,0% 80%,0% 0%; filter:blur(22px) hue-rotate(0deg) saturate(1.55); }
+  50% { transform:translate3d(2%,-2%,0) scale(1.08); background-position:35% 55%,65% 30%,78% 55%,35% 25%,55% 0%; filter:blur(27px) hue-rotate(18deg) saturate(1.9); }
+  100% { transform:translate3d(-1%,2%,0) scale(1.04); background-position:70% 5%,35% 75%,15% 25%,80% 15%,100% 0%; filter:blur(23px) hue-rotate(-15deg) saturate(1.7); }
+}
+@keyframes fl29ParticleDrift {
+  from { background-position:0 0,100px 80px,220px 130px,center,-140% 0; }
+  to { background-position:220px -170px,-150px 240px,360px -200px,center,140% 0; }
+}
+@keyframes fl29LightSweep {
+  0%,15% { opacity:.42; }
+  55% { opacity:.88; }
+  100% { opacity:.52; }
+}
+/* Keep Streamlit content above the decorative background layers. */
+html body .stApp [data-testid="stAppViewContainer"],
+html body .stApp [data-testid="stAppViewContainer"] > .main,
+html body .stApp [data-testid="stMain"],
+html body .stApp [data-testid="stSidebar"],
+html body .stApp [data-testid="stHeader"],
+html body .stApp [data-testid="stToolbar"] {
+  position:relative !important;
+  z-index:1 !important;
+  background-color:transparent !important;
+}
+@media (max-width:760px) {
+  html body .stApp::before { opacity:.78 !important; filter:blur(24px) saturate(1.5); }
+  html body .stApp::after { opacity:.58 !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body .stApp::before,html body .stApp::after { animation:none !important; }
+}
+</style>
+""", unsafe_allow_html=True)
