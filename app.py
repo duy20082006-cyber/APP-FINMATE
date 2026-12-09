@@ -2970,10 +2970,25 @@ def _activate_profile(user, code=None):
     st.rerun()
 
 
+def profile_display_name_exists(display_name, exclude_user_id=None):
+    """Check display names case-insensitively, ignoring surrounding/repeated spaces."""
+    cleaned = " ".join(str(display_name or "").split())
+    if not cleaned:
+        return False
+    sql = "SELECT id FROM users WHERE lower(trim(display_name)) = lower(trim(%s))"
+    params = [cleaned]
+    if exclude_user_id is not None:
+        sql += " AND id <> %s"
+        params.append(str(exclude_user_id))
+    return db_execute(sql + " LIMIT 1", params, "one") is not None
+
+
 def create_personal_profile(display_name):
-    display_name = str(display_name or "").strip()
+    display_name = " ".join(str(display_name or "").split())
     if len(display_name) < 2:
         raise ValueError("Vui lòng nhập tên hồ sơ từ 2 ký tự trở lên.")
+    if profile_display_name_exists(display_name):
+        raise ValueError("Tên hồ sơ này đã được sử dụng. Vui lòng chọn tên khác.")
     code = generate_profile_code()
     lookup_key = profile_code_lookup_key(code)
     # password_hash remains populated only for compatibility with databases created
@@ -5847,6 +5862,11 @@ elif page == "⚙️ Hồ sơ & Tài khoản" or page == "👤 Hồ sơ tài ch�
         save=st.form_submit_button("Lưu hồ sơ tài chính",type="primary",use_container_width=True)
     if save:
         try:
+            display = " ".join(str(display or "").split())
+            if len(display) < 2:
+                raise ValueError("Tên hồ sơ phải có ít nhất 2 ký tự.")
+            if profile_display_name_exists(display, exclude_user_id=uid):
+                raise ValueError("Tên hồ sơ này đã được tài khoản khác sử dụng. Vui lòng chọn tên khác.")
             avatar_path=upload_private_image(avatar,"avatars") if avatar else profile.get("avatar_path")
             payload={
                 "user_id":uid,"display_name":display,"avatar_path":avatar_path,
