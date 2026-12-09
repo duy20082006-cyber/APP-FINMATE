@@ -6736,5 +6736,114 @@ html body #root [data-testid="stVerticalBlockBorderWrapper"] > div {
 @media (prefers-reduced-motion: reduce) {
   body::before, body::after { animation: none !important; }
 }
+
+
+/* =========================================================
+   FINLIFE 3.1 — VISIBLE FULL-PAGE AURORA LAYER FIX
+   Background is attached to #root, not the Streamlit app shell.
+   This avoids shell backgrounds covering the animated layers.
+   ========================================================= */
+html, body, #root {
+  min-height:100% !important;
+  background:#071326 !important;
+}
+#root {
+  position:relative !important;
+  isolation:isolate !important;
+  min-height:100vh !important;
+  background:transparent !important;
+}
+/* Remove competing pseudo backgrounds from earlier iterations. */
+body::before, body::after { content:none !important; display:none !important; }
+/* Two dedicated, fixed layers behind every app panel. */
+#root::before {
+  content:"" !important;
+  position:fixed !important;
+  inset:-18vh -16vw !important;
+  z-index:0 !important;
+  display:block !important;
+  pointer-events:none !important;
+  opacity:1 !important;
+  background:
+    radial-gradient(ellipse 44% 34% at 12% 22%,rgba(0,145,255,.38),transparent 72%),
+    radial-gradient(ellipse 42% 36% at 88% 18%,rgba(0,220,205,.34),transparent 72%),
+    radial-gradient(ellipse 42% 34% at 70% 86%,rgba(130,75,255,.30),transparent 74%),
+    radial-gradient(ellipse 34% 28% at 20% 88%,rgba(0,205,190,.24),transparent 74%),
+    radial-gradient(ellipse 55% 45% at 50% 50%,rgba(35,75,160,.17),transparent 78%);
+  background-size:150% 150%,160% 160%,155% 155%,165% 165%,130% 130%;
+  filter:blur(30px) saturate(1.65);
+  transform:translate3d(0,0,0);
+  animation:fl31Aurora 19s ease-in-out infinite alternate !important;
+  will-change:transform,background-position,filter;
+}
+#root::after {
+  content:"" !important;
+  position:fixed !important;
+  inset:0 !important;
+  z-index:0 !important;
+  display:block !important;
+  pointer-events:none !important;
+  opacity:.66 !important;
+  background-image:
+    radial-gradient(circle,rgba(133,235,255,.98) 0 1.5px,transparent 3.2px),
+    radial-gradient(circle,rgba(255,220,151,.90) 0 1.25px,transparent 3px),
+    radial-gradient(circle,rgba(187,165,255,.92) 0 1.4px,transparent 3px),
+    repeating-linear-gradient(125deg,transparent 0 96px,rgba(130,185,255,.055) 97px 98px),
+    linear-gradient(112deg,transparent 0%,transparent 38%,rgba(72,218,255,.16) 48%,rgba(164,124,255,.13) 53%,transparent 65%,transparent 100%);
+  background-size:230px 210px,310px 280px,390px 350px,auto,260% 100%;
+  background-position:0 0,100px 60px,230px 130px,center,-150% 0;
+  animation:fl31Particles 30s linear infinite,fl31Sweep 14s ease-in-out infinite !important;
+  will-change:background-position,opacity;
+}
+@keyframes fl31Aurora {
+  0% { transform:translate3d(-3%,1%,0) scale(1); background-position:0% 15%,100% 0%,70% 100%,0% 80%,50% 50%; filter:blur(30px) hue-rotate(0deg) saturate(1.5); }
+  50% { transform:translate3d(2%,-2%,0) scale(1.07); background-position:35% 55%,65% 35%,85% 55%,35% 25%,65% 45%; filter:blur(36px) hue-rotate(18deg) saturate(1.85); }
+  100% { transform:translate3d(-1%,2%,0) scale(1.035); background-position:70% 5%,30% 75%,15% 25%,80% 15%,35% 60%; filter:blur(32px) hue-rotate(-13deg) saturate(1.7); }
+}
+@keyframes fl31Particles {
+  from { background-position:0 0,100px 60px,230px 130px,center,-150% 0; }
+  to { background-position:210px -170px,-160px 210px,330px -190px,center,150% 0; }
+}
+@keyframes fl31Sweep {
+  0%,15% { opacity:.42; }
+  55% { opacity:.78; }
+  100% { opacity:.48; }
+}
+/* Put Streamlit's actual interface above the animated background. */
+#root > .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stMain"],
+#root [data-testid="stHeader"],
+#root [data-testid="stToolbar"] {
+  position:relative !important;
+  z-index:1 !important;
+  background:transparent !important;
+}
+#root .stApp { isolation:isolate !important; }
+#root [data-testid="stAppViewContainer"] > .main,
+#root [data-testid="stMainBlockContainer"],
+#root .block-container {
+  position:relative !important;
+  z-index:1 !important;
+  background:transparent !important;
+}
+/* Preserve readable surfaces; only the page canvas becomes transparent. */
+#root [data-testid="stForm"],
+#root [data-testid="stExpander"],
+#root .neon-card,
+#root .profile-intro-card,
+#root .profile-info-note,
+#root [data-testid="stMetric"],
+#root [data-testid="stVerticalBlockBorderWrapper"] > div {
+  backdrop-filter:blur(9px) saturate(1.08);
+}
+@media (max-width:760px) {
+  #root::before { opacity:.82 !important; filter:blur(34px) saturate(1.5); animation-duration:25s !important; }
+  #root::after { opacity:.42 !important; animation-duration:42s,18s !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #root::before,#root::after { animation:none !important; }
+}
+
 </style>
 """, unsafe_allow_html=True)
