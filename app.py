@@ -2210,33 +2210,60 @@ html body .stApp [data-testid="stMetric"]:hover, html body .stApp .neon-card:hov
 @media(prefers-reduced-motion:reduce){html body .stApp,html body .stApp::before,html body .stApp::after{animation:none !important;transition:none !important}html body .stApp *{transition:none !important}}
 
 
-/* FINLIFE ambient background: subtle animated light fields, behind all content. */
-html, body, [data-testid="stAppViewContainer"] { background: #08152b !important; }
-[data-testid="stAppViewContainer"] { position: relative; isolation: isolate; }
+/* FINLIFE 2.6 — Futuristic Fintech / Dynamic Aurora background */
+html, body, [data-testid="stAppViewContainer"] { background:#071326 !important; }
+[data-testid="stAppViewContainer"] { position:relative; isolation:isolate; }
+/* Broad aurora ribbons and ambient light fields */
 [data-testid="stAppViewContainer"]::before {
-  content: ""; position: fixed; inset: -18%; z-index: -1; pointer-events: none;
+  content:""; position:fixed; inset:-28%; z-index:-1; pointer-events:none;
   background:
-    radial-gradient(ellipse at 12% 18%, rgba(26,126,190,.24) 0%, transparent 34%),
-    radial-gradient(ellipse at 82% 22%, rgba(28,91,166,.22) 0%, transparent 32%),
-    radial-gradient(ellipse at 62% 88%, rgba(0,176,164,.13) 0%, transparent 36%),
-    linear-gradient(125deg, #08152b 0%, #0b1b36 48%, #07172b 100%);
-  background-size: 145% 145%, 150% 150%, 160% 160%, 100% 100%;
-  animation: finlifeAmbientDrift 22s ease-in-out infinite alternate;
+    radial-gradient(ellipse 38% 24% at 12% 25%, rgba(25,143,255,.34) 0%, rgba(25,143,255,.10) 42%, transparent 74%),
+    radial-gradient(ellipse 34% 30% at 82% 18%, rgba(0,224,211,.27) 0%, rgba(0,174,190,.08) 48%, transparent 76%),
+    radial-gradient(ellipse 42% 27% at 70% 82%, rgba(132,86,255,.25) 0%, rgba(88,91,220,.07) 48%, transparent 76%),
+    radial-gradient(ellipse 28% 22% at 20% 88%, rgba(0,191,174,.19) 0%, transparent 74%),
+    linear-gradient(125deg,#071326 0%,#0b1c39 46%,#08182e 100%);
+  background-size:150% 150%,155% 155%,160% 160%,150% 150%,100% 100%;
+  filter:saturate(1.22);
+  animation:finlifeAuroraFlow 19s ease-in-out infinite alternate;
+  will-change:background-position,filter;
 }
+/* Floating particles, fine digital grid, and luminous network traces */
 [data-testid="stAppViewContainer"]::after {
-  content: ""; position: fixed; inset: 0; z-index: -1; pointer-events: none;
-  opacity: .16;
-  background-image: radial-gradient(rgba(160,210,255,.42) .7px, transparent .7px);
-  background-size: 34px 34px;
-  mask-image: linear-gradient(135deg, rgba(0,0,0,.55), transparent 70%);
+  content:""; position:fixed; inset:0; z-index:-1; pointer-events:none; opacity:.42;
+  background-image:
+    radial-gradient(circle,rgba(132,232,255,.85) 0 1px,transparent 2px),
+    radial-gradient(circle,rgba(255,218,139,.75) 0 1px,transparent 2px),
+    radial-gradient(circle,rgba(164,143,255,.72) 0 1.2px,transparent 2.4px),
+    repeating-linear-gradient(125deg,transparent 0 92px,rgba(107,178,255,.055) 93px 94px),
+    linear-gradient(115deg,transparent 0 48%,rgba(81,207,255,.075) 49%,transparent 50% 100%);
+  background-size:230px 230px,310px 310px,390px 390px,auto,100% 100%;
+  background-position:20px 30px,120px 70px,40px 160px,center,center;
+  mask-image:linear-gradient(180deg,rgba(0,0,0,.85),rgba(0,0,0,.32));
+  animation:finlifeParticleDrift 34s linear infinite,finlifeNetworkPulse 8s ease-in-out infinite alternate;
 }
-@keyframes finlifeAmbientDrift {
-  0% { background-position: 0% 0%, 100% 10%, 45% 100%, 0 0; }
-  50% { background-position: 18% 22%, 78% 0%, 65% 75%, 0 0; }
-  100% { background-position: 35% 8%, 60% 28%, 30% 55%, 0 0; }
+@keyframes finlifeAuroraFlow {
+  0% {background-position:0% 15%,100% 0%,45% 100%,0% 70%,0 0;filter:hue-rotate(0deg) saturate(1.12);transform:translate3d(-1%,0,0) scale(1)}
+  50% {background-position:18% 35%,78% 22%,70% 68%,25% 50%,0 0;filter:hue-rotate(10deg) saturate(1.3);transform:translate3d(1%,-.6%,0) scale(1.025)}
+  100% {background-position:35% 5%,55% 38%,25% 45%,55% 20%,0 0;filter:hue-rotate(-8deg) saturate(1.2);transform:translate3d(-.5%,.8%,0) scale(1.015)}
 }
-@media (prefers-reduced-motion: reduce) {
-  [data-testid="stAppViewContainer"]::before { animation: none !important; }
+@keyframes finlifeParticleDrift {
+  from {background-position:20px 30px,120px 70px,40px 160px,center,center}
+  to {background-position:170px -130px,-80px 230px,210px -100px,center,center}
+}
+@keyframes finlifeNetworkPulse {from{opacity:.25}to{opacity:.48}}
+/* Additional soft light sweep across the page */
+[data-testid="stAppViewContainer"] > .main::before {
+  content:"";position:fixed;inset:0;z-index:0;pointer-events:none;opacity:.22;
+  background:linear-gradient(112deg,transparent 0%,rgba(87,220,255,.13) 43%,rgba(143,111,255,.12) 51%,transparent 64%);
+  transform:translateX(-115%);animation:finlifeLightSweep 16s ease-in-out infinite;
+}
+@keyframes finlifeLightSweep {0%,20%{transform:translateX(-115%)}75%,100%{transform:translateX(115%)}}
+@media (max-width:760px) {
+  [data-testid="stAppViewContainer"]::before {opacity:.82;animation-duration:28s}
+  [data-testid="stAppViewContainer"]::after {opacity:.24;animation-duration:48s,12s;background-size:260px 260px,340px 340px,420px 420px,auto,100% 100%}
+}
+@media (prefers-reduced-motion:reduce) {
+  [data-testid="stAppViewContainer"]::before,[data-testid="stAppViewContainer"]::after,[data-testid="stAppViewContainer"] > .main::before {animation:none!important;}
 }
 </style>
 """, unsafe_allow_html=True)
