@@ -6141,3 +6141,75 @@ html body .stApp .dashboard-hero {
 </style>
 """, unsafe_allow_html=True)
 
+
+# =========================================================
+# FINLIFE 2.3 — COMPACT, LIVELY ACCESS SCREEN
+# Presentation-only CSS: keeps existing profile/Admin logic intact.
+# =========================================================
+st.markdown("""
+<style>
+/* Cleaner page rhythm */
+.stApp [data-testid="stMainBlockContainer"] {padding-top:1.25rem !important; padding-bottom:2.2rem !important; max-width:1440px !important;}
+.st-key-profile_access_layout {animation: flPageIn .65s cubic-bezier(.2,.75,.25,1) both;}
+.st-key-profile_access_layout [data-testid="stHorizontalBlock"] {gap:clamp(16px,2.4vw,30px) !important; align-items:stretch !important;}
+
+/* Compact animated hero */
+.profile-access-hero {min-height:190px !important; padding:25px 30px !important; margin:4px 0 20px !important; border-radius:22px !important;}
+.profile-access-hero h1 {font-size:clamp(30px,3vw,39px) !important; margin-bottom:6px !important;}
+.profile-access-hero .lead {max-width:650px !important; font-size:14px !important; line-height:1.6 !important;}
+.profile-access-hero .hero-bottom {margin-top:15px !important;}
+.profile-access-hero .hero-pill {transition:transform .25s ease, background .25s ease, border-color .25s ease;}
+.profile-access-hero .hero-pill:hover {transform:translateY(-3px);background:rgba(65,190,230,.18);border-color:rgba(125,235,255,.7);}
+
+/* Left feature panel */
+.profile-intro-card {height:calc(100% - 2px); min-height:280px; padding:20px 22px !important; border-radius:18px !important; background:linear-gradient(145deg,rgba(25,46,86,.94),rgba(11,25,51,.96)) !important; box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.055) !important; transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease;}
+.profile-intro-card:hover {transform:translateY(-3px);border-color:#54d9ff;box-shadow:0 18px 38px rgba(0,0,0,.24),0 0 22px rgba(65,200,255,.09) !important;}
+.profile-intro-card h3 {font-size:19px !important; margin-bottom:14px !important;}
+.profile-intro-card .intro-item {font-size:13px !important; line-height:1.48 !important; margin:11px 0 !important;}
+.profile-intro-card .intro-icon {transition:transform .3s ease,box-shadow .3s ease;}
+.profile-intro-card .intro-item:hover .intro-icon {transform:rotate(-7deg) scale(1.1);box-shadow:0 0 16px rgba(76,190,255,.2);}
+.profile-info-note {padding:11px 14px !important; font-size:12px !important; margin:11px 0 !important;}
+.profile-small-note {font-size:11px !important; line-height:1.55 !important;}
+
+/* Right access panel */
+.st-key-profile_access_layout [data-testid="stRadio"] {margin:4px 0 12px !important;}
+.st-key-profile_access_layout [data-testid="stRadio"] > div {gap:10px 16px !important; flex-wrap:wrap !important;}
+.st-key-profile_access_layout [data-testid="stRadio"] label {font-size:12px !important; font-weight:650 !important;}
+.st-key-profile_access_layout [data-testid="stForm"] {padding:17px 18px !important; border-radius:17px !important; background:linear-gradient(145deg,rgba(22,41,76,.96),rgba(12,25,50,.98)) !important; border:1px solid rgba(103,151,213,.55) !important; box-shadow:0 12px 30px rgba(0,0,0,.18) !important; transition:border-color .25s ease,box-shadow .25s ease;}
+.st-key-profile_access_layout [data-testid="stForm"]:hover {border-color:rgba(89,211,255,.72) !important;box-shadow:0 14px 34px rgba(0,0,0,.23),0 0 20px rgba(61,185,255,.08) !important;}
+.st-key-profile_access_layout [data-testid="stForm"] label {font-size:12px !important;font-weight:700 !important;}
+.st-key-profile_access_layout [data-testid="stTextInput"] input {min-height:43px !important;border-radius:10px !important;}
+.st-key-profile_access_layout [data-testid="stFormSubmitButton"] button {min-height:43px !important;border-radius:11px !important;font-size:13px !important;letter-spacing:.01em;transition:transform .2s ease,box-shadow .2s ease !important;}
+.st-key-profile_access_layout [data-testid="stFormSubmitButton"] button:hover {transform:translateY(-2px);box-shadow:0 8px 22px rgba(53,151,255,.22) !important;}
+.st-key-profile_access_layout [data-testid="stExpander"] {margin-top:12px !important;}
+
+/* Soft motion, never interfere with form interaction */
+@keyframes flPageIn {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
+@keyframes flCardIn {from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
+.st-key-profile_access_layout .profile-intro-card {animation:flCardIn .65s .08s both;}
+.st-key-profile_access_layout .profile-info-note {animation:flCardIn .65s .18s both;}
+.st-key-profile_access_layout [data-testid="stForm"] {animation:flCardIn .65s .14s both;}
+
+/* Responsive layout: stack columns and hide decorative sparkline on narrow screens */
+@media (max-width:900px) {
+  .profile-access-hero {min-height:175px !important;padding:22px 23px !important;}
+  .profile-access-hero .sparkline {width:145px !important;opacity:.42 !important;right:18px !important;}
+  .profile-intro-card {min-height:unset !important;}
+}
+@media (max-width:640px) {
+  .stApp [data-testid="stMainBlockContainer"] {padding-left:1rem !important;padding-right:1rem !important;}
+  .profile-access-hero {min-height:unset !important;padding:21px 19px !important;border-radius:17px !important;}
+  .profile-access-hero .eyebrow {font-size:9px !important;letter-spacing:1.3px !important;}
+  .profile-access-hero h1 {font-size:30px !important;}
+  .profile-access-hero .lead {font-size:13px !important;max-width:100% !important;}
+  .profile-access-hero .sparkline {display:none !important;}
+  .profile-access-hero .coin.one {right:10px !important;top:14px !important;opacity:.55;}
+  .profile-access-hero .coin.two,.profile-access-hero .coin.three {display:none !important;}
+  .profile-intro-card {padding:17px !important;}
+  .st-key-profile_access_layout [data-testid="stRadio"] > div {gap:8px 12px !important;}
+}
+@media (prefers-reduced-motion:reduce) {
+  .st-key-profile_access_layout *, .profile-access-hero:before,.profile-access-hero:after {animation:none !important;transition:none !important;scroll-behavior:auto !important;}
+}
+</style>
+""", unsafe_allow_html=True)
