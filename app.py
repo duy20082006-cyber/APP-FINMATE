@@ -2310,9 +2310,11 @@ TURSO_AUTH_TOKEN = _read_secret("TURSO_AUTH_TOKEN")
 CLOUDINARY_CLOUD_NAME = _read_secret("CLOUDINARY_CLOUD_NAME")
 CLOUDINARY_API_KEY = _read_secret("CLOUDINARY_API_KEY")
 CLOUDINARY_API_SECRET = _read_secret("CLOUDINARY_API_SECRET")
-ADMIN_PASSWORD = _read_secret("ADMIN_PASSWORD")
 
 TURSO_CONFIG_INCOMPLETE = bool(TURSO_DATABASE_URL) != bool(TURSO_AUTH_TOKEN)
+# Cloud deployments must not silently create a fresh local database when Turso
+# Secrets are missing. Local SQLite is opt-in for development only.
+ALLOW_LOCAL_SQLITE = os.getenv("FINANCELIFE_ALLOW_LOCAL_SQLITE", "").strip().lower() in {"1", "true", "yes"}
 USE_TURSO = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN)
 LOCAL_DB_PATH = os.path.abspath(
     os.getenv(
@@ -2323,7 +2325,7 @@ LOCAL_DB_PATH = os.path.abspath(
 
 
 def db_connection():
-    """Open a short-lived Turso HTTP connection, or local SQLite for development."""
+    """Open Turso; local SQLite is available only when explicitly enabled for development."""
     if TURSO_CONFIG_INCOMPLETE:
         raise RuntimeError(
             "Thiếu cấu hình Turso: cần khai báo đồng thời TURSO_DATABASE_URL và "
@@ -2334,9 +2336,21 @@ def db_connection():
             import turso_serverless
         except ImportError as exc:
             raise RuntimeError(
-                "Chưa cài turso-serverless. Hãy triển khai lại để cài requirements.txt."
+                "Chưa cài turso-serverless. Hãy kiểm tra requirements.txt và triển khai lại."
             ) from exc
-        return turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+        try:
+            return turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
+        except Exception as exc:
+            raise RuntimeError(
+                "Không kết nối được Turso. Hãy kiểm tra URL, Auth Token và quyền truy cập database."
+            ) from exc
+
+    if not ALLOW_LOCAL_SQLITE:
+        raise RuntimeError(
+            "Chưa cấu hình Turso. Trong Streamlit Cloud, hãy khai báo TURSO_DATABASE_URL "
+            "và TURSO_AUTH_TOKEN tại App → Settings → Secrets. "
+            "SQLite cục bộ chỉ được bật chủ động bằng FINANCELIFE_ALLOW_LOCAL_SQLITE=true khi chạy thử."
+        )
 
     db_dir = os.path.dirname(LOCAL_DB_PATH)
     if db_dir:
@@ -2452,17 +2466,19 @@ def db_insert(table, payload):
         raise ValueError("Bảng dữ liệu không được phép.")
     if not payload:
         raise ValueError("Dữ liệu thêm đang trống.")
-    cols = list(payload.keys())
-    if any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", c) for c in cols):
-        raise ValueError("Tên cột không hợp lệ.")
+    # Copy first so caller-owned dictionaries are never mutated.
+    payload = dict(payload)
     if table in PERSONAL_TABLES:
         current_uid = require_authenticated_user()
         if "user_id" in payload and str(payload["user_id"]) != current_uid:
             raise PermissionError("Không thể tạo dữ liệu cho tài khoản khác.")
-        payload = dict(payload)
+        # Inject the authenticated owner BEFORE deriving SQL columns.
         payload["user_id"] = current_uid
     elif table != "users" and "user_id" in payload:
         raise PermissionError("Không được phép tạo dữ liệu ở bảng này.")
+    cols = list(payload.keys())
+    if any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", c) for c in cols):
+        raise ValueError("Tên cột không hợp lệ.")
     quoted_cols = ", ".join(f'"{c}"' for c in cols)
     placeholders = ", ".join("?" for _ in cols)
     query = f'INSERT INTO "{table}" ({quoted_cols}) VALUES ({placeholders}) RETURNING *'
@@ -2474,10 +2490,7 @@ def db_insert(table, payload):
 def db_update(table, row_id, payload):
     if table not in ALLOWED_TABLES:
         raise ValueError("Bảng dữ liệu không được phép.")
-    cols = list(payload.keys())
-    if not cols or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", c) for c in cols):
-        raise ValueError("Dữ liệu cập nhật không hợp lệ.")
-    sets = ", ".join(f'"{c}" = ?' for c in cols)
+    payload = dict(payload)
     if table == "users":
         where_sql = "id = ?"
         where_vals = [row_id]
@@ -2485,12 +2498,16 @@ def db_update(table, row_id, payload):
         current_uid = require_authenticated_user()
         if "user_id" in payload and str(payload["user_id"]) != current_uid:
             raise PermissionError("Không thể chuyển dữ liệu sang hồ sơ khác.")
-        payload = dict(payload)
+        # Ownership is enforced in WHERE; never allow it in SET.
         payload.pop("user_id", None)
         where_sql = "id = ? AND user_id = ?"
         where_vals = [row_id, current_uid]
     else:
         raise PermissionError("Không được phép cập nhật bảng này.")
+    cols = list(payload.keys())
+    if not cols or any(not re.fullmatch(r"[A-Za-z_][A-Za-z0-9_]*", c) for c in cols):
+        raise ValueError("Dữ liệu cập nhật không hợp lệ.")
+    sets = ", ".join(f'"{c}" = ?' for c in cols)
     query = f'UPDATE "{table}" SET {sets} WHERE {where_sql} RETURNING *'
     vals = [json.dumps(v, ensure_ascii=False) if isinstance(v, (dict, list)) else v for v in payload.values()]
     row = db_execute(query, vals + where_vals, "one")
@@ -3354,9 +3371,10 @@ def profile_access_screen():
                     admin_password=st.text_input("Mật khẩu Admin",type="password",placeholder="Nhập mật khẩu quản trị")
                     admin_submitted=st.form_submit_button("Đăng nhập Admin",type="primary",use_container_width=True)
                 if admin_submitted:
-                    if not ADMIN_PASSWORD:
-                        st.error("Chưa cấu hình ADMIN_PASSWORD trong Streamlit Secrets.")
-                    elif secrets.compare_digest(str(admin_password), str(ADMIN_PASSWORD)):
+                    configured_admin_password = _read_secret("ADMIN_PASSWORD")
+                    if not configured_admin_password:
+                        st.error("Chưa cấu hình ADMIN_PASSWORD. Hãy thêm mật khẩu này trong Streamlit Cloud → App settings → Secrets.")
+                    elif secrets.compare_digest(str(admin_password), str(configured_admin_password)):
                         st.session_state["is_admin"] = True
                         try:
                             db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thành công"])
@@ -3596,7 +3614,7 @@ def admin_dashboard():
             st.dataframe(pd.DataFrame(audit_rows), use_container_width=True, hide_index=True)
         else:
             st.info("Chưa có nhật ký Admin.")
-        st.caption("Mật khẩu Admin được kiểm tra từ cấu hình nội bộ của ứng dụng.")
+        st.caption("Mật khẩu Admin được đọc từ Streamlit Secrets (ADMIN_PASSWORD), không lưu trong mã nguồn.")
 
 
 
