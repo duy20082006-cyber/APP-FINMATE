@@ -4165,7 +4165,15 @@ with st.sidebar:
             except Exception as exc:
                 st.error(f"Không cấp lại được mã: {exc}")
 
-uid = st.session_state.user_id
+# Defensive authentication boundary: Streamlit can rerun this section after a
+# session reset or when the profile-access branch has not populated user_id.
+# Never access the attribute-style key directly before validating it.
+if not st.session_state.get("authenticated") or not st.session_state.get("user_id"):
+    st.session_state["authenticated"] = False
+    profile_access_screen()
+    st.stop()
+
+uid = str(st.session_state.get("user_id"))
 try:
     active_profile = load_active_profile(uid)
 except Exception as exc:
