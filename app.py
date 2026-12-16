@@ -2527,6 +2527,7 @@ def db_execute(query, params=None, fetch="none"):
             # Any successful write invalidates short-lived SELECT results.
             try:
                 _db_select_cached.clear()
+                _load_current_user_cached.clear()
             except Exception:
                 pass
         return result
@@ -3639,19 +3640,33 @@ def ensure_budgets_table():
     db_execute("SELECT id, user_id, budget_month, category, planned_amount FROM budgets LIMIT 0", fetch="all")
 
 
-def ensure_database_schema_once():
-    """Create and verify tables for the currently configured database backend.
-
-    Do not cache this function without a backend-specific cache key: Streamlit Secrets
-    can change the active backend from SQLite to Neon, and a stale cached success
-    would otherwise skip CREATE TABLE statements on the new, empty Neon database.
-    CREATE TABLE IF NOT EXISTS makes repeated initialization safe.
-    """
+@st.cache_resource(show_spinner=False)
+def _ensure_database_schema_cached(backend_key, database_fingerprint):
+    """Run schema setup/migrations once per configured database per app process."""
     initialize_database_schema()
     migrate_local_sqlite_to_neon_once()
     ensure_budgets_table()
     ensure_profile_family_columns()
     return True
+
+
+def _database_cache_fingerprint():
+    # Hash only; never place credentials or the full connection URL in cache keys/logs.
+    identity = DATABASE_URL if USE_NEON else (TURSO_DATABASE_URL if USE_TURSO else LOCAL_DB_PATH)
+    return hashlib.sha256(str(identity).encode("utf-8")).hexdigest()
+
+
+def ensure_database_schema_once():
+    """Initialize schema once for this exact backend/database configuration."""
+    return _ensure_database_schema_cached(DB_BACKEND, _database_cache_fingerprint())
+
+
+@st.cache_data(ttl=30, show_spinner=False)
+def _load_current_user_cached(user_id, backend_key, database_fingerprint):
+    return db_execute(
+        "SELECT id,display_name FROM users WHERE id=%s",
+        [user_id], "one"
+    )
 
 # =========================================================
 # PERSONAL PROFILE ACCESS (NO REGULAR EMAIL/PASSWORD LOGIN)
@@ -3984,7 +3999,6 @@ if not st.session_state.authenticated:
 # Initialize and verify the database only after a profile has been opened.
 try:
     ensure_database_schema_once()
-    db_execute("SELECT 1 AS ok", fetch="one")
 except Exception as e:
     st.error("Không thể kết nối cơ sở dữ liệu cho hồ sơ hiện tại.")
     st.caption("Kiểm tra App → Settings → Secrets. Để lưu dữ liệu lâu dài trên Streamlit Cloud, hãy khai báo DATABASE_URL của Neon. Nếu dùng Turso, cần cả TURSO_DATABASE_URL và TURSO_AUTH_TOKEN.")
@@ -3998,9 +4012,8 @@ except Exception as e:
 
 # Confirm that the profile still exists before loading private data.
 try:
-    current_user = db_execute(
-        "SELECT id,display_name FROM users WHERE id=%s",
-        [st.session_state.user_id], "one"
+    current_user = _load_current_user_cached(
+        str(st.session_state.user_id), DB_BACKEND, _database_cache_fingerprint()
     )
     if not current_user:
         st.session_state.authenticated = False
