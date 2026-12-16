@@ -2269,6 +2269,197 @@ html, body, [data-testid="stAppViewContainer"] { background:#071326 !important; 
 @media (prefers-reduced-motion:reduce) {
   [data-testid="stAppViewContainer"]::before,[data-testid="stAppViewContainer"]::after,[data-testid="stAppViewContainer"] > .main::before {animation:none!important;}
 }
+
+/* =========================================================
+   FINLIFE UI/UX REFINEMENT — consistent, readable, lightweight
+   ========================================================= */
+:root {
+  --fl-surface: rgba(17, 31, 59, .94);
+  --fl-surface-soft: rgba(22, 40, 73, .78);
+  --fl-line: rgba(117, 153, 211, .28);
+  --fl-line-strong: rgba(105, 220, 255, .42);
+  --fl-copy: #edf4ff;
+  --fl-copy-muted: #b6c8e5;
+  --fl-accent: #63d8ef;
+  --fl-accent-2: #8b79ff;
+}
+[data-testid="stMainBlockContainer"] {
+  max-width: 1440px;
+  padding-top: 1.65rem;
+  padding-bottom: 3rem;
+}
+.stApp .section-head {
+  display:flex;
+  align-items:center;
+  gap:12px;
+  font-size:clamp(1.35rem,2vw,1.8rem);
+  line-height:1.3;
+  letter-spacing:-.025em;
+  margin: 4px 0 6px;
+}
+.stApp .section-head::before {
+  content:"";
+  display:block;
+  width:5px;
+  min-width:5px;
+  height:29px;
+  border-radius:8px;
+  background:linear-gradient(180deg,#6ce6f4,#8278ff);
+  box-shadow:0 0 14px rgba(99,216,239,.22);
+}
+.stApp .section-desc {
+  color:var(--fl-copy-muted)!important;
+  font-size:.91rem;
+  line-height:1.65;
+  max-width:980px;
+  margin:0 0 1.25rem;
+}
+.stApp h1 {font-size:clamp(1.7rem,2.5vw,2.25rem)!important;letter-spacing:-.035em;}
+.stApp h2 {font-size:clamp(1.35rem,2vw,1.7rem)!important;letter-spacing:-.025em;}
+.stApp h3 {font-size:1.13rem!important;letter-spacing:-.012em;}
+.stApp h4 {font-size:1rem!important;}
+.stApp [data-testid="stCaptionContainer"] p {color:#b9cbe7!important;font-size:.82rem;line-height:1.55;}
+.stApp [data-testid="stMetric"] {
+  min-height:112px;
+  padding:16px 17px;
+  background:linear-gradient(145deg,rgba(25,44,81,.96),rgba(13,27,54,.96))!important;
+  border:1px solid var(--fl-line)!important;
+  border-radius:16px!important;
+  box-shadow:0 7px 20px rgba(0,0,0,.13)!important;
+}
+.stApp [data-testid="stMetricLabel"] p {font-size:.78rem!important;color:#bdcde7!important;font-weight:650!important;}
+.stApp [data-testid="stMetricValue"] {font-size:clamp(1.25rem,2vw,1.8rem)!important;color:#f6f9ff!important;font-weight:800!important;}
+.stApp [data-testid="stMetricDelta"] {font-size:.78rem!important;}
+.stApp [data-testid="stForm"], .stApp [data-testid="stExpander"] {
+  border:1px solid var(--fl-line)!important;
+  border-radius:16px!important;
+  background:linear-gradient(145deg,rgba(19,35,67,.88),rgba(12,25,49,.9))!important;
+}
+.stApp [data-testid="stForm"] {padding:18px!important;}
+.stApp [data-testid="stExpander"] details summary {
+  padding:12px 15px!important;
+  font-weight:700!important;
+}
+.stApp [data-testid="stExpander"] details[open] summary {
+  border-bottom:1px solid rgba(117,153,211,.18);
+}
+.stApp [data-testid="stTextInput"] input,
+.stApp [data-testid="stNumberInput"] input,
+.stApp [data-testid="stTextArea"] textarea,
+.stApp [data-testid="stDateInput"] input,
+.stApp [data-testid="stSelectbox"] [data-baseweb="select"] > div,
+.stApp [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
+  min-height:43px!important;
+  border:1px solid rgba(119,155,211,.42)!important;
+  border-radius:10px!important;
+  background:#101e3b!important;
+  color:#f4f8ff!important;
+  box-shadow:none!important;
+}
+.stApp [data-testid="stTextInput"] input:focus,
+.stApp [data-testid="stNumberInput"] input:focus,
+.stApp [data-testid="stTextArea"] textarea:focus {
+  border-color:#6bdcf1!important;
+  box-shadow:0 0 0 2px rgba(107,220,241,.12)!important;
+}
+.stApp input::placeholder,.stApp textarea::placeholder {color:#91a8cb!important;opacity:1!important;}
+.stApp [data-testid="stWidgetLabel"] p,
+.stApp [data-testid="stWidgetLabel"] label {color:#dce8fb!important;font-weight:650!important;font-size:.86rem!important;}
+.stApp .stButton>button,
+.stApp [data-testid="stFormSubmitButton"] button {
+  min-height:41px;
+  border-radius:11px!important;
+  font-weight:700!important;
+  transition:background-color .12s ease,border-color .12s ease;
+}
+.stApp .stButton>button[kind="primary"],
+.stApp [data-testid="stFormSubmitButton"] button[kind="primary"] {
+  background:linear-gradient(105deg,#6558dc,#287bdc)!important;
+  border:1px solid rgba(157,167,255,.72)!important;
+  color:#fff!important;
+}
+.stApp .stButton>button:not([kind="primary"]),
+.stApp [data-testid="stFormSubmitButton"] button:not([kind="primary"]) {
+  background:rgba(34,57,96,.82)!important;
+  border:1px solid rgba(117,153,211,.38)!important;
+  color:#edf4ff!important;
+}
+.stApp .stButton>button:hover,
+.stApp [data-testid="stFormSubmitButton"] button:hover {
+  border-color:#6bdcf1!important;
+  filter:brightness(1.08);
+}
+.stApp [data-testid="stTabs"] [role="tablist"] {
+  gap:6px;
+  border-bottom:1px solid var(--fl-line);
+}
+.stApp [data-testid="stTabs"] button[role="tab"] {
+  min-height:42px;
+  padding:8px 14px;
+  border-radius:10px 10px 0 0;
+  color:#c6d6ef!important;
+  font-weight:650;
+}
+.stApp [data-testid="stTabs"] button[aria-selected="true"] {
+  color:#fff!important;
+  background:rgba(73,111,178,.22)!important;
+  border-bottom:2px solid #69dff1!important;
+}
+.stApp [data-testid="stDataFrame"], .stApp [data-testid="stTable"] {
+  border:1px solid var(--fl-line)!important;
+  border-radius:13px!important;
+  overflow:hidden!important;
+  background:rgba(14,27,52,.72)!important;
+}
+.stApp [data-testid="stAlert"] {
+  border-radius:13px!important;
+  border:1px solid var(--fl-line)!important;
+  background:rgba(25,43,76,.88)!important;
+}
+.stApp hr {border-color:rgba(117,153,211,.22)!important;margin:1.25rem 0!important;}
+.stApp [data-testid="stSidebar"] {border-right:1px solid rgba(117,153,211,.25);}
+.stApp [data-testid="stSidebar"] [data-testid="stExpander"] {
+  background:rgba(20,37,70,.62)!important;
+  border:1px solid rgba(111,149,211,.28)!important;
+  border-radius:13px!important;
+  margin:7px 0!important;
+}
+.stApp [data-testid="stSidebar"] [data-testid="stExpander"] summary {
+  padding:10px 12px!important;
+  font-size:.82rem!important;
+  font-weight:800!important;
+}
+.stApp [data-testid="stSidebar"] [data-testid="stButton"] button {
+  min-height:39px!important;
+  font-size:.82rem!important;
+  border-radius:10px!important;
+  box-shadow:none!important;
+}
+.stApp .neon-card {
+  box-shadow:0 8px 22px rgba(0,0,0,.15)!important;
+}
+.stApp [data-testid="stHorizontalBlock"] {gap:1rem;}
+@media(max-width:900px) {
+  [data-testid="stMainBlockContainer"] {padding:1rem 1rem 2rem;}
+  .stApp [data-testid="stMetric"] {min-height:96px;padding:12px!important;}
+  .stApp [data-testid="stMetricValue"] {font-size:1.25rem!important;}
+}
+@media(prefers-reduced-motion:reduce) {
+  .stApp::before,.stApp::after,
+  .stApp [data-testid="stAppViewContainer"]::before,
+  .profile-access-hero,.profile-access-hero * {
+    animation:none!important;
+    transition:none!important;
+  }
+}
+/* Keep the UI visually responsive: disable expensive ambient full-screen motion. */
+@media(min-width:1px) {
+  .stApp::before,.stApp::after,
+  .stApp [data-testid="stAppViewContainer"]::before {
+    animation:none!important;
+  }
+}
+
 </style>
 """, unsafe_allow_html=True)
 
