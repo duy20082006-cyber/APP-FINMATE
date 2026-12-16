@@ -2515,7 +2515,7 @@ def db_execute(query, params=None, fetch="none"):
             result = getattr(cur, "rowcount", 0)
         # Read-only statements do not need COMMIT. Roll back their implicit
         # read transaction before returning a pooled connection to Neon.
-        first_token = re.match(r"\\s*([A-Za-z]+)", _normalise_sql(query))
+        first_token = re.match(r"\s*([A-Za-z]+)", _normalise_sql(query))
         statement_kind = first_token.group(1).upper() if first_token else ""
         if statement_kind in {"SELECT", "SHOW", "EXPLAIN", "WITH"}:
             try:
@@ -2524,6 +2524,11 @@ def db_execute(query, params=None, fetch="none"):
                 pass
         else:
             conn.commit()
+            # Any successful write invalidates short-lived SELECT results.
+            try:
+                _db_select_cached.clear()
+            except Exception:
+                pass
         return result
     except Exception:
         try:
@@ -2535,7 +2540,11 @@ def db_execute(query, params=None, fetch="none"):
         db_release(conn)
 
 
-def db_select(table, columns="*", filters=None, order=None, limit=500):
+@st.cache_data(ttl=8, show_spinner=False)
+def _db_select_cached(table, columns, filters_json, order_json, limit, owner_uid, backend_key):
+    """Cache read-only rows briefly per owner to avoid repeated Neon round-trips on reruns."""
+    filters = json.loads(filters_json) if filters_json else []
+    order = json.loads(order_json) if order_json else None
     if table not in ALLOWED_TABLES:
         raise ValueError("Bảng dữ liệu không được phép.")
     if columns == "*":
@@ -2548,9 +2557,11 @@ def db_select(table, columns="*", filters=None, order=None, limit=500):
     query = f'SELECT {select_sql} FROM "{table}"'
     clauses, values = [], []
     if table in PERSONAL_TABLES:
+        if not owner_uid:
+            raise PermissionError("Phiên đăng nhập không hợp lệ.")
         clauses.append("user_id = ?")
-        values.append(require_authenticated_user())
-    for method, args in (filters or []):
+        values.append(owner_uid)
+    for method, args in filters:
         if method != "eq" or len(args) != 2:
             raise ValueError("Bộ lọc chỉ hỗ trợ phép so sánh bằng.")
         col, value = args
@@ -2568,6 +2579,19 @@ def db_select(table, columns="*", filters=None, order=None, limit=500):
     query += " LIMIT ?"
     values.append(max(1, min(int(limit), 2000)))
     return db_execute(query, values, "all")
+
+
+def db_select(table, columns="*", filters=None, order=None, limit=500):
+    if table not in ALLOWED_TABLES:
+        raise ValueError("Bảng dữ liệu không được phép.")
+    owner_uid = require_authenticated_user() if table in PERSONAL_TABLES else ""
+    # JSON makes nested filter values hashable and preserves their exact meaning.
+    filters_json = json.dumps(filters or [], ensure_ascii=False, sort_keys=True, default=str)
+    order_json = json.dumps(order, ensure_ascii=False, sort_keys=True, default=str) if order else ""
+    return _db_select_cached(
+        table, columns, filters_json, order_json,
+        max(1, min(int(limit), 2000)), str(owner_uid or ""), DB_BACKEND
+    )
 
 
 def db_insert(table, payload):
