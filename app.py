@@ -3721,18 +3721,14 @@ def profile_access_screen():
                     configured_admin_password = _read_secret("ADMIN_PASSWORD")
                     if not configured_admin_password:
                         st.error("Chưa cấu hình ADMIN_PASSWORD. Hãy thêm ADMIN_PASSWORD trong Streamlit Cloud → App settings → Secrets.")
-                    elif secrets.compare_digest(str(admin_password), str(configured_admin_password)):
+                    elif secrets.compare_digest(str(admin_password).strip(), str(configured_admin_password).strip()):
+                        # Authenticate locally from Streamlit Secrets first. Do not make
+                        # the login button wait for Neon or an audit INSERT to complete.
                         st.session_state["is_admin"] = True
-                        try:
-                            db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thành công"])
-                        except Exception:
-                            pass
+                        st.session_state["admin_login_at"] = datetime.utcnow().isoformat(timespec="seconds")
                         st.rerun()
                     else:
-                        try:
-                            db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thất bại"])
-                        except Exception:
-                            pass
+                        # Failed-login feedback must also be independent of database health.
                         st.error("Mật khẩu Admin không chính xác.")
             elif mode=="Tạo hồ sơ mới":
                 with st.form("create_personal_profile_form"):
@@ -3799,18 +3795,17 @@ def admin_dashboard():
     top_left, top_right = st.columns([5, 1])
     with top_right:
         if st.button("Đăng xuất Admin", key="finlife_admin_logout", use_container_width=True):
-            try:
-                db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng xuất"])
-            except Exception:
-                pass
+            # Logout is local and must remain responsive even when Neon is unavailable.
             st.session_state.pop("is_admin", None)
+            st.session_state.pop("admin_login_at", None)
             st.rerun()
 
     try:
-        ensure_database_schema_once()
-        started = datetime.now()
-        db_execute("SELECT 1 AS ok", fetch="one")
-        db_latency_ms = (datetime.now() - started).total_seconds() * 1000
+        with st.spinner("Đã xác thực Admin. Đang kết nối cơ sở dữ liệu và tải bảng điều khiển..."):
+            ensure_database_schema_once()
+            started = datetime.now()
+            db_execute("SELECT 1 AS ok", fetch="one")
+            db_latency_ms = (datetime.now() - started).total_seconds() * 1000
     except Exception as exc:
         st.error("FINLIFE ADMIN chưa kết nối được cơ sở dữ liệu.")
         st.warning(
