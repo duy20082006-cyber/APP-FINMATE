@@ -3139,6 +3139,10 @@ def profile_display_name_exists(display_name, exclude_user_id=None):
 
 
 def create_personal_profile(display_name):
+    # Always initialize the currently selected backend before the first users query.
+    # This is intentionally not cached: DATABASE_URL may be added/changed in Secrets
+    # between Streamlit reruns, and a cached SQLite initialization must not mask Neon.
+    ensure_database_schema_once()
     display_name = " ".join(str(display_name or "").split())
     if len(display_name) < 2:
         raise ValueError("Vui lòng nhập tên hồ sơ từ 2 ký tự trở lên.")
@@ -3160,6 +3164,8 @@ def create_personal_profile(display_name):
 
 
 def open_personal_profile(code):
+    # Ensure tables exist in the active backend before looking up a profile.
+    ensure_database_schema_once()
     lookup_key = profile_code_lookup_key(code)
     user = db_execute(
         "SELECT id,display_name FROM users WHERE email=%s",
@@ -3211,7 +3217,7 @@ def migrate_legacy_account_to_profile(email, password):
     return updated, code
 
 # =========================================================
-# AUTOMATIC SQLITE DATABASE INITIALIZATION
+# AUTOMATIC DATABASE SCHEMA INITIALIZATION (Neon / Turso / SQLite)
 # Tables are created/updated by app.py so the GitHub project needs only 3 files.
 # =========================================================
 SQLITE_SCHEMA_SQL = r"""
@@ -3542,9 +3548,14 @@ def ensure_budgets_table():
     db_execute("SELECT id, user_id, budget_month, category, planned_amount FROM budgets LIMIT 0", fetch="all")
 
 
-@st.cache_resource(show_spinner=False)
 def ensure_database_schema_once():
-    """Create and verify database tables once per running Streamlit server."""
+    """Create and verify tables for the currently configured database backend.
+
+    Do not cache this function without a backend-specific cache key: Streamlit Secrets
+    can change the active backend from SQLite to Neon, and a stale cached success
+    would otherwise skip CREATE TABLE statements on the new, empty Neon database.
+    CREATE TABLE IF NOT EXISTS makes repeated initialization safe.
+    """
     initialize_database_schema()
     migrate_local_sqlite_to_neon_once()
     ensure_budgets_table()
