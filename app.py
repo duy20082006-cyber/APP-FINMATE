@@ -7662,80 +7662,90 @@ html body #root .neon-card {
 """, unsafe_allow_html=True)
 
 # =========================================================
-# FINLIFE — VIEWPORT / BOTTOM OVERFLOW FIX
-# Removes horizontal page overflow and the white strip at the bottom
-# while keeping normal vertical scrolling and the existing Aurora theme.
+# FINLIFE — FINAL VIEWPORT OVERFLOW FIX (2026-12-16)
+# Clamp decorative fixed layers and Streamlit shells to viewport.
+# Keep intentional horizontal scrolling inside data tables only.
 # =========================================================
-st.markdown("""
+st.markdown(r"""
 <style>
-html, body, #root {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-height: 100vh !important;
-    margin: 0 !important;
-    padding: 0 !important;
-    overflow-x: hidden !important;
-    background-color: #071326 !important;
+/* The page itself must never become wider than the browser viewport. */
+html, body {
+  width:100% !important;
+  max-width:100% !important;
+  overflow-x:clip !important;
+  overscroll-behavior-x:none !important;
 }
-body {
-    min-width: 0 !important;
+#root, #root > .stApp, .stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"],
+[data-testid="stHeader"] {
+  width:100% !important;
+  max-width:100% !important;
+  min-width:0 !important;
+  box-sizing:border-box !important;
 }
-#root, #root > div, #root .stApp,
-#root [data-testid="stAppViewContainer"],
-#root [data-testid="stMain"] {
-    width: 100% !important;
-    max-width: 100% !important;
-    min-width: 0 !important;
-    box-sizing: border-box !important;
-    overflow-x: clip !important;
+#root, #root > .stApp, .stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"] {
+  overflow-x:clip !important;
 }
-#root .stApp {
-    min-height: 100vh !important;
-    height: auto !important;
-    margin: 0 !important;
-    background-color: transparent !important;
+/* Streamlit's main content must shrink instead of forcing page width. */
+[data-testid="stAppViewContainer"] > .main,
+[data-testid="stMainBlockContainer"],
+.block-container,
+[data-testid="stVerticalBlock"],
+[data-testid="stHorizontalBlock"] {
+  max-width:100% !important;
+  min-width:0 !important;
+  box-sizing:border-box !important;
 }
-#root [data-testid="stAppViewContainer"] {
-    min-height: 100vh !important;
-    height: auto !important;
-    padding-bottom: 0 !important;
-    background-color: transparent !important;
-}
-#root [data-testid="stMainBlockContainer"],
-#root .block-container {
-    box-sizing: border-box !important;
-    max-width: 1440px !important;
-    width: 100% !important;
-    min-width: 0 !important;
-    padding-bottom: 1.25rem !important;
-}
-#root [data-testid="stSidebar"] {
-    max-width: 100vw !important;
-}
-#root img, #root svg, #root canvas, #root iframe,
-#root video, #root table {
-    max-width: 100% !important;
-}
-#root [data-testid="stHorizontalBlock"] {
-    flex-wrap: wrap !important;
-    min-width: 0 !important;
-}
-#root .stApp::before,
-#root .stApp::after,
+/* Previous Aurora versions used negative viewport insets and a 42vw glow
+   positioned at right:-15vw. Those fixed pseudo-elements caused overflow. */
 html body::before,
 html body::after,
-#root [data-testid="stAppViewContainer"]::before,
-#root [data-testid="stAppViewContainer"]::after {
-    inset: 0 !important;
-    max-width: 100vw !important;
-    pointer-events: none !important;
+#root::before,
+#root::after,
+.stApp::before,
+.stApp::after,
+[data-testid="stAppViewContainer"]::before,
+[data-testid="stAppViewContainer"]::after {
+  max-width:100vw !important;
 }
-@media (max-width: 760px) {
-    #root [data-testid="stMainBlockContainer"],
-    #root .block-container {
-        padding-left: 1rem !important;
-        padding-right: 1rem !important;
-    }
+html body::before,
+html body::after {
+  position:fixed !important;
+  left:0 !important;
+  right:0 !important;
+  width:100% !important;
+  box-sizing:border-box !important;
+}
+/* Keep the decorative glow inside the viewport; preserve its soft appearance. */
+html body::after {
+  width:min(42vw,520px) !important;
+  max-width:100vw !important;
+  min-width:0 !important;
+  height:min(42vw,520px) !important;
+  max-height:100vw !important;
+  left:auto !important;
+  right:0 !important;
+  top:18vh !important;
+}
+/* Horizontal scrolling is allowed only in explicitly scrollable data tables. */
+html body .stApp .fl-table-scroll {
+  max-width:100% !important;
+  min-width:0 !important;
+  overflow-x:auto !important;
+}
+@media (max-width:760px) {
+  [data-testid="stMainBlockContainer"], .block-container {
+    padding-left:1rem !important;
+    padding-right:1rem !important;
+  }
+  html body::after {
+    width:min(68vw,360px) !important;
+    height:min(68vw,360px) !important;
+  }
 }
 </style>
 """, unsafe_allow_html=True)
