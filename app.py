@@ -2338,6 +2338,31 @@ LOCAL_DB_PATH = os.path.abspath(
 )
 
 
+def _sanitize_neon_pooler_url(database_url: str) -> str:
+    """Remove unsupported search_path startup options from Neon pooled URLs."""
+    from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
+
+    try:
+        parts = urlsplit(str(database_url).strip())
+        query_items = parse_qsl(parts.query, keep_blank_values=True)
+        cleaned_items = []
+        removed = False
+        for key, value in query_items:
+            if key.lower() == "options" and "search_path" in value.lower():
+                removed = True
+                continue
+            cleaned_items.append((key, value))
+        if not removed:
+            return database_url
+        return urlunsplit((
+            parts.scheme, parts.netloc, parts.path,
+            urlencode(cleaned_items, doseq=True), parts.fragment
+        ))
+    except Exception:
+        # Preserve unfamiliar connection-string formats rather than corrupt them.
+        return database_url
+
+
 @st.cache_resource(show_spinner=False)
 def _get_neon_connection_pool(database_url: str):
     """One shared, bounded PostgreSQL pool per Streamlit app process."""
@@ -2351,8 +2376,11 @@ def _get_neon_connection_pool(database_url: str):
 
     # Small pool prevents connection storms on Streamlit reruns while allowing
     # a few simultaneous users. Neon pooled connection strings are preferred.
+    # Neon transaction poolers reject search_path in startup options.
+    # Keep SSL and all unrelated connection parameters unchanged.
+    pool_conninfo = _sanitize_neon_pooler_url(database_url)
     pool = ConnectionPool(
-        conninfo=database_url,
+        conninfo=pool_conninfo,
         min_size=1,
         max_size=4,
         timeout=30,
