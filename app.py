@@ -2317,9 +2317,10 @@ CLOUDINARY_API_KEY = _read_secret("CLOUDINARY_API_KEY")
 CLOUDINARY_API_SECRET = _read_secret("CLOUDINARY_API_SECRET")
 
 TURSO_CONFIG_INCOMPLETE = bool(TURSO_DATABASE_URL) != bool(TURSO_AUTH_TOKEN)
-# Cloud deployments must not silently create a fresh local database when Turso
-# Secrets are missing. Local SQLite is opt-in for development only.
-ALLOW_LOCAL_SQLITE = os.getenv("FINANCELIFE_ALLOW_LOCAL_SQLITE", "").strip().lower() in {"1", "true", "yes"}
+# Backward-compatible database selection:
+# - Both Turso secrets present: use Turso.
+# - Neither secret present (the user's original setup): use local SQLite automatically.
+# - Only one Turso secret present: use SQLite rather than blocking app startup.
 USE_TURSO = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN)
 LOCAL_DB_PATH = os.path.abspath(
     os.getenv(
@@ -2330,12 +2331,7 @@ LOCAL_DB_PATH = os.path.abspath(
 
 
 def db_connection():
-    """Open Turso; local SQLite is available only when explicitly enabled for development."""
-    if TURSO_CONFIG_INCOMPLETE:
-        raise RuntimeError(
-            "Thiếu cấu hình Turso: cần khai báo đồng thời TURSO_DATABASE_URL và "
-            "TURSO_AUTH_TOKEN trong Streamlit Secrets."
-        )
+    """Use Turso when fully configured; otherwise restore the original SQLite fallback."""
     if USE_TURSO:
         try:
             import turso_serverless
@@ -2347,16 +2343,12 @@ def db_connection():
             return turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
         except Exception as exc:
             raise RuntimeError(
-                "Không kết nối được Turso. Hãy kiểm tra URL, Auth Token và quyền truy cập database."
+                "Đã khai báo Turso nhưng không kết nối được. Hãy kiểm tra URL, Auth Token "
+                "và quyền truy cập database. Ứng dụng không tự chuyển sang SQLite để tránh "
+                "tạo một kho dữ liệu rỗng ngoài ý muốn."
             ) from exc
 
-    if not ALLOW_LOCAL_SQLITE:
-        raise RuntimeError(
-            "Chưa cấu hình Turso. Trong Streamlit Cloud, hãy khai báo TURSO_DATABASE_URL "
-            "và TURSO_AUTH_TOKEN tại App → Settings → Secrets. "
-            "SQLite cục bộ chỉ được bật chủ động bằng FINANCELIFE_ALLOW_LOCAL_SQLITE=true khi chạy thử."
-        )
-
+    # No Turso account/secrets: use SQLite automatically, as in the earlier FINLIFE setup.
     db_dir = os.path.dirname(LOCAL_DB_PATH)
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
