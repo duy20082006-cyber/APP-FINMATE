@@ -3363,7 +3363,7 @@ def profile_access_screen():
             st.caption("Chọn một thao tác bên dưới để tiếp tục.")
             mode=st.radio(
                 "Bạn muốn làm gì?",
-                ["Tạo hồ sơ mới", "Mở hồ sơ đã có", "Khôi phục tài khoản cũ", "Đăng nhập Admin"],
+                ["Tạo hồ sơ mới", "Mở hồ sơ đã có", "Đăng nhập Admin"],
                 horizontal=True,
                 key="profile_access_mode",
             )
@@ -3373,9 +3373,10 @@ def profile_access_screen():
                     admin_password=st.text_input("Mật khẩu Admin",type="password",placeholder="Nhập mật khẩu quản trị")
                     admin_submitted=st.form_submit_button("Đăng nhập Admin",type="primary",use_container_width=True)
                 if admin_submitted:
+                    # Admin password is configured only through Streamlit Secrets.
                     configured_admin_password = _read_secret("ADMIN_PASSWORD")
                     if not configured_admin_password:
-                        st.error("Chưa cấu hình ADMIN_PASSWORD. Hãy thêm mật khẩu này trong Streamlit Cloud → App settings → Secrets.")
+                        st.error("Chưa cấu hình ADMIN_PASSWORD. Hãy thêm ADMIN_PASSWORD trong Streamlit Cloud → App settings → Secrets.")
                     elif secrets.compare_digest(str(admin_password), str(configured_admin_password)):
                         st.session_state["is_admin"] = True
                         try:
@@ -3416,24 +3417,6 @@ def profile_access_screen():
                         if user:_activate_profile(user)
                         else:st.error("Không tìm thấy hồ sơ. Hãy kiểm tra lại mã bạn đã nhập.")
                     except Exception as exc:st.error(str(exc))
-            elif mode=="Khôi phục tài khoản cũ":
-                st.info("Dành cho tài khoản FINLIFE phiên bản trước sử dụng email và mật khẩu. Quá trình chuyển đổi giữ nguyên user ID nên các giao dịch và dữ liệu liên quan vẫn gắn với hồ sơ cũ.")
-                with st.form("legacy_account_migration_form"):
-                    st.markdown("**Chuyển tài khoản email/mật khẩu cũ sang mã hồ sơ FINLIFE**")
-                    legacy_email=st.text_input("Email đã đăng ký trước đây",placeholder="email@example.com")
-                    legacy_password=st.text_input("Mật khẩu cũ",type="password")
-                    migrate_submitted=st.form_submit_button("Xác minh và khôi phục hồ sơ",type="primary",use_container_width=True)
-                if migrate_submitted:
-                    try:
-                        ensure_database_schema_once()
-                        db_execute("SELECT 1 AS ok", fetch="one")
-                        migrated_user,new_code=migrate_legacy_account_to_profile(legacy_email,legacy_password)
-                        st.success("Khôi phục tài khoản thành công. Mã hồ sơ mới của bạn:")
-                        st.code(new_code)
-                        st.warning("Hãy sao chép và lưu mã này ngay. Mã cũ email/mật khẩu sẽ không còn dùng để đăng nhập sau khi chuyển đổi.")
-                        _activate_profile(migrated_user,new_code)
-                    except Exception as exc:
-                        st.error(str(exc))
             else:
                 st.caption("Đăng nhập quản trị viên.")
             st.markdown('<div class="profile-small-note">💡 <b>Mẹo:</b> Sau khi tạo hồ sơ, hãy sao chép mã được cấp và lưu ở nơi an toàn. Nếu đang ở trong hồ sơ nhưng mất mã, bạn có thể cấp lại mã trong thanh bên.</div>',unsafe_allow_html=True)
@@ -3636,7 +3619,7 @@ def admin_dashboard():
             st.dataframe(pd.DataFrame(audit_rows), use_container_width=True, hide_index=True)
         else:
             st.info("Chưa có nhật ký Admin.")
-        st.caption("Mật khẩu Admin được đọc từ Streamlit Secrets (ADMIN_PASSWORD), không lưu trong mã nguồn.")
+        st.caption("Mật khẩu Admin được quản lý trong Streamlit Secrets bằng biến ADMIN_PASSWORD; không lưu mật khẩu mặc định trong mã nguồn.")
 
 
 
