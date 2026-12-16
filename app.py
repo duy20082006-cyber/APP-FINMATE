@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 FINLIFE
-Streamlit + Neon PostgreSQL + Personal Profile Code + Gemini AI + Deep Performance Optimizations
+Streamlit + Turso Cloud + Personal Profile Code + Rule-based Finance Chatbox + Cloudinary Images
 Run: streamlit run app.py
 """
 
@@ -169,7 +169,6 @@ def _fl_plotly_chart(figure_or_data, *args, **kwargs):
                 tickfont=dict(color="#BFD1EA"),
                 title_font=dict(color="#DCEAFF")
             )
-        kwargs.setdefault("config", {"displayModeBar": False, "responsive": True, "scrollZoom": False})
         return _FL_ORIGINAL_PLOTLY_CHART(fig, *args, **kwargs)
     except Exception:
         return _FL_ORIGINAL_PLOTLY_CHART(figure_or_data, *args, **kwargs)
@@ -2340,77 +2339,48 @@ LOCAL_DB_PATH = os.path.abspath(
 
 
 @st.cache_resource(show_spinner=False)
-def _get_neon_pool(database_url):
-    """Create one reusable, thread-safe PostgreSQL connection pool per Neon URL."""
+def _get_neon_connection_pool(database_url: str):
+    """One shared, bounded PostgreSQL pool per Streamlit app process."""
     try:
-        from psycopg.rows import dict_row
         from psycopg_pool import ConnectionPool
+        from psycopg.rows import dict_row
     except ImportError as exc:
         raise RuntimeError(
             "Thiếu psycopg hoặc psycopg-pool. Hãy kiểm tra requirements.txt và triển khai lại."
         ) from exc
-    # Neon Free may need several seconds to wake from autosuspend. Keep the
-    # pool small, but allow enough time for cold starts instead of failing at 8s.
-    return ConnectionPool(
+
+    # Small pool prevents connection storms on Streamlit reruns while allowing
+    # a few simultaneous users. Neon pooled connection strings are preferred.
+    pool = ConnectionPool(
         conninfo=database_url,
-        min_size=0,
+        min_size=1,
         max_size=4,
         timeout=30,
-        max_idle=45,
-        max_lifetime=1800,
-        reconnect_timeout=30,
-        kwargs={
-            "row_factory": dict_row,
-            "connect_timeout": 20,
-            "options": "-c search_path=public",
-            "keepalives": 1,
-            "keepalives_idle": 30,
-            "keepalives_interval": 10,
-            "keepalives_count": 3,
-        },
+        max_idle=300,
+        kwargs={"row_factory": dict_row, "connect_timeout": 20},
         open=True,
     )
-
-
-def _reset_neon_pool():
-    """Close and discard the cached pool so an Admin retry can reconnect cleanly."""
-    try:
-        pool = _get_neon_pool(DATABASE_URL)
-        pool.close(timeout=2)
-    except Exception:
-        pass
-    try:
-        _get_neon_pool.clear()
-    except Exception:
-        pass
+    return pool
 
 
 def db_connection():
-    """Use pooled Neon connections; retain Turso and local SQLite compatibility."""
+    """Use a shared Neon pool; retain Turso/SQLite behavior unchanged."""
     if USE_NEON:
-        last_error = None
-        # One short retry helps when Neon Free is waking from autosuspend.
-        for attempt in range(2):
-            try:
-                pool = _get_neon_pool(DATABASE_URL)
-                return pool.getconn(timeout=30)
-            except Exception as exc:
-                last_error = exc
-                if attempt == 0:
-                    import time as _time
-                    _time.sleep(1.0)
-        raise RuntimeError(
-            "Không lấy được kết nối từ Neon sau khi chờ tối đa 30 giây. "
-            "Hãy kiểm tra Neon có đang Active, DATABASE_URL có đúng và project còn hạn mức. "
-            "Chi tiết: " + str(last_error)[:240]
-        ) from last_error
+        try:
+            pool = _get_neon_connection_pool(DATABASE_URL)
+            return pool.getconn(timeout=30)
+        except Exception as exc:
+            raise RuntimeError(
+                "Không lấy được kết nối Neon. Hãy kiểm tra DATABASE_URL, trạng thái project "
+                "và giới hạn kết nối. Chi tiết: " + str(exc)
+            ) from exc
 
     if USE_TURSO:
         try:
             import turso_serverless
         except ImportError as exc:
             raise RuntimeError(
-                "Chưa cài turso-serverless. Hãy kiểm tra requirements.txt và triển khai lại."
+                "Chưa cài turso-serverless. Hãy kiểm tra requirements.txt và triển khai lại ứng dụng."
             ) from exc
         try:
             return turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
@@ -2427,21 +2397,23 @@ def db_connection():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 30000")
-    conn.execute("PRAGMA journal_mode = WAL")
-    conn.execute("PRAGMA synchronous = NORMAL")
     return conn
 
 
 def db_release(conn):
-    """Return Neon connections to the shared pool; close non-pooled connections."""
+    """Return pooled Neon connections; close ordinary SQLite/Turso connections."""
     if conn is None:
         return
     if USE_NEON:
         try:
-            _get_neon_pool(DATABASE_URL).putconn(conn)
+            _get_neon_connection_pool(DATABASE_URL).putconn(conn)
             return
         except Exception:
-            pass
+            try:
+                conn.close()
+            except Exception:
+                pass
+            return
     try:
         conn.close()
     except Exception:
@@ -2494,22 +2466,6 @@ def _decode_row(row, description=None):
     return item
 
 
-
-@st.cache_data(ttl=12, max_entries=512, show_spinner=False)
-def _cached_select_query(query, params_json, user_scope, backend_key, database_key):
-    """Cache read-only SELECT results briefly, partitioned by user and database."""
-    params = json.loads(params_json)
-    return db_execute(query, params, "all")
-
-
-def _clear_finlife_read_cache():
-    """Invalidate cached reads after any successful database mutation."""
-    try:
-        _cached_select_query.clear()
-    except Exception:
-        pass
-
-
 def db_execute(query, params=None, fetch="none"):
     conn = db_connection()
     try:
@@ -2529,10 +2485,17 @@ def db_execute(query, params=None, fetch="none"):
             ]
         else:
             result = getattr(cur, "rowcount", 0)
-        conn.commit()
-        command_match = re.match(r"\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE)\b", str(query), flags=re.IGNORECASE)
-        if command_match:
-            _clear_finlife_read_cache()
+        # Read-only statements do not need COMMIT. Roll back their implicit
+        # read transaction before returning a pooled connection to Neon.
+        first_token = re.match(r"\\s*([A-Za-z]+)", _normalise_sql(query))
+        statement_kind = first_token.group(1).upper() if first_token else ""
+        if statement_kind in {"SELECT", "SHOW", "EXPLAIN", "WITH"}:
+            try:
+                conn.rollback()
+            except Exception:
+                pass
+        else:
+            conn.commit()
         return result
     except Exception:
         try:
@@ -2576,12 +2539,7 @@ def db_select(table, columns="*", filters=None, order=None, limit=500):
         query += f' ORDER BY "{col}" {"DESC" if desc else "ASC"}'
     query += " LIMIT ?"
     values.append(max(1, min(int(limit), 2000)))
-    # Explicit user scope is part of the cache key. This prevents a result read
-    # for one FINLIFE profile from being reused for another profile.
-    user_scope = str(st.session_state.get("user_id") or "__anonymous__")
-    database_key = DATABASE_URL or TURSO_DATABASE_URL or LOCAL_DB_PATH
-    params_json = json.dumps(values, ensure_ascii=False, default=str)
-    return _cached_select_query(query, params_json, user_scope, DB_BACKEND, database_key)
+    return db_execute(query, values, "all")
 
 
 def db_insert(table, payload):
@@ -3492,23 +3450,11 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_a
 
 
 def initialize_database_schema():
-    """Create FINLIFE tables in the active backend, explicitly using PostgreSQL public schema."""
+    """Create FINLIFE tables in Neon PostgreSQL, Turso, or local SQLite."""
     conn = db_connection()
     try:
         if DB_BACKEND == "sqlite":
             conn.execute("PRAGMA journal_mode = WAL")
-        elif DB_BACKEND == "neon":
-            # Neon roles may have a different default search_path. Pin all FINLIFE
-            # tables to public so CREATE TABLE and later SELECT use the same schema.
-            conn.execute("CREATE SCHEMA IF NOT EXISTS public")
-            conn.execute("SET search_path TO public")
-            conn.execute(_adapt_schema_sql("""CREATE TABLE IF NOT EXISTS public.users (
-                id TEXT PRIMARY KEY DEFAULT (replace(gen_random_uuid()::text, '-', '')),
-                email TEXT NOT NULL UNIQUE,
-                password_hash TEXT NOT NULL,
-                display_name TEXT NOT NULL DEFAULT '',
-                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
-            )"""))
         for statement in SQLITE_SCHEMA_SQL.split(";"):
             statement = statement.strip()
             if statement:
@@ -3641,21 +3587,19 @@ def ensure_budgets_table():
     db_execute("SELECT id, user_id, budget_month, category, planned_amount FROM budgets LIMIT 0", fetch="all")
 
 
-@st.cache_resource(show_spinner=False)
-def _ensure_schema_cached(backend_key, database_key):
-    """Initialize schema once per configured backend/database, not on every rerun."""
+def ensure_database_schema_once():
+    """Create and verify tables for the currently configured database backend.
+
+    Do not cache this function without a backend-specific cache key: Streamlit Secrets
+    can change the active backend from SQLite to Neon, and a stale cached success
+    would otherwise skip CREATE TABLE statements on the new, empty Neon database.
+    CREATE TABLE IF NOT EXISTS makes repeated initialization safe.
+    """
     initialize_database_schema()
     migrate_local_sqlite_to_neon_once()
     ensure_budgets_table()
     ensure_profile_family_columns()
     return True
-
-
-def ensure_database_schema_once():
-    # Including backend and database identity prevents a cached SQLite success from
-    # being reused after switching to Neon (or to another Neon project).
-    database_key = DATABASE_URL or TURSO_DATABASE_URL or LOCAL_DB_PATH
-    return _ensure_schema_cached(DB_BACKEND, database_key)
 
 # =========================================================
 # PERSONAL PROFILE ACCESS (NO REGULAR EMAIL/PASSWORD LOGIN)
@@ -3747,10 +3691,16 @@ def profile_access_screen():
             st.markdown('<div class="profile-small-note">💡 <b>Mẹo:</b> Sau khi tạo hồ sơ, hãy sao chép mã được cấp và lưu ở nơi an toàn. Nếu đang ở trong hồ sơ nhưng mất mã, bạn có thể cấp lại mã trong thanh bên.</div>',unsafe_allow_html=True)
 
 
+@st.cache_data(ttl=15, show_spinner=False)
+def _admin_query_cached(query, params_tuple, fetch="all"):
+    """Short-lived cache for read-only admin aggregates and lists."""
+    return db_execute(query, list(params_tuple), fetch=fetch)
+
+
 def _admin_query(query, params=None, fetch="all"):
-    """Run an admin read-only query; return an empty result if an optional table is unavailable."""
+    """Run an admin read-only query; cache briefly to avoid duplicate DB round trips."""
     try:
-        result = db_execute(query, params or [], fetch=fetch)
+        result = _admin_query_cached(str(query), tuple(params or ()), fetch)
         if fetch == "one":
             return result or {}
         return result or []
@@ -3784,19 +3734,8 @@ def admin_dashboard():
         db_execute("SELECT 1 AS ok", fetch="one")
         db_latency_ms = (datetime.now() - started).total_seconds() * 1000
     except Exception as exc:
-        st.error("FINLIFE ADMIN chưa kết nối được cơ sở dữ liệu.")
-        st.warning(
-            "Neon Free có thể đang khởi động lại sau thời gian không hoạt động. "
-            "Ứng dụng đã chờ kết nối và thử lại. Hãy thử kết nối lại sau vài giây."
-        )
-        st.caption(f"Chi tiết kỹ thuật: {type(exc).__name__}: {str(exc)[:300]}")
-        col_retry, col_help = st.columns([1, 3])
-        with col_retry:
-            if st.button("↻ Thử kết nối lại", key="admin_retry_neon", use_container_width=True):
-                _reset_neon_pool()
-                st.rerun()
-        with col_help:
-            st.caption("Nếu lỗi lặp lại, kiểm tra Neon Dashboard → Branch production → Compute có trạng thái Active và kiểm tra DATABASE_URL trong Streamlit Secrets.")
+        st.error("Không thể kết nối cơ sở dữ liệu FINLIFE.")
+        st.caption(f"{type(exc).__name__}: {exc}")
         return
 
     # Date filter shared by analytics sections: forward-looking window from today.
@@ -3843,9 +3782,14 @@ def admin_dashboard():
     k7.metric("Tổng chi", money(expense_total))
     k8.metric("Dòng tiền ròng", money(income_total-expense_total), delta=money(income_total-expense_total))
 
-    tabs = st.tabs(["📊 Tổng quan", "👥 Người dùng", "💰 Tài chính", "🧩 Tính năng", "🖥️ Hệ thống", "📁 Báo cáo", "🔐 Bảo mật"])
+    admin_sections = ["📊 Tổng quan", "👥 Người dùng", "💰 Tài chính", "🧩 Tính năng", "🖥️ Hệ thống", "📁 Báo cáo", "🔐 Bảo mật"]
+    admin_section = st.selectbox(
+        "Khu vực quản trị",
+        admin_sections,
+        key="finlife_admin_section",
+    )
 
-    with tabs[0]:
+    if admin_section == admin_sections[0]:
         st.subheader("Xu hướng giao dịch")
         trend = _admin_query("""SELECT date(transaction_date) AS ngay,
             SUM(CASE WHEN kind='income' THEN amount ELSE 0 END) AS thu,
@@ -3863,7 +3807,7 @@ def admin_dashboard():
         c1.metric("Mục tiêu tiết kiệm", _admin_count("goals"))
         c2.metric("Thử thách tiết kiệm", _admin_count("saving_challenges"))
 
-    with tabs[1]:
+    if admin_section == admin_sections[1]:
         st.subheader("Quản lý và mức độ hoạt động tài khoản")
         user_rows = _admin_query("""SELECT u.display_name AS ten_hien_thi, date(u.created_at) AS ngay_tao,
             COUNT(DISTINCT t.id) AS so_giao_dich,
@@ -3880,7 +3824,7 @@ def admin_dashboard():
         else:
             st.info("Chưa có tài khoản để hiển thị.")
 
-    with tabs[2]:
+    if admin_section == admin_sections[2]:
         st.subheader("Phân tích thu – chi")
         c1,c2 = st.columns(2)
         c1.metric("Tổng thu trong kỳ", money(income_total))
@@ -3898,7 +3842,7 @@ def admin_dashboard():
         b2.metric("Tổng mục tiêu", int(goal_row.get("n") or 0))
         b3.metric("Đã tích lũy cho mục tiêu", money(safe_float(goal_row.get("saved"))))
 
-    with tabs[3]:
+    if admin_section == admin_sections[3]:
         st.subheader("Mức độ sử dụng các công cụ")
         feature_tables = {
             "Expense Tracker": ("transactions", "Giao dịch"),
@@ -3919,7 +3863,7 @@ def admin_dashboard():
         st.dataframe(feature_df, use_container_width=True, hide_index=True)
         st.caption("Số liệu là số bản ghi hiện có trong cơ sở dữ liệu, không phải số người dùng duy nhất.")
 
-    with tabs[4]:
+    if admin_section == admin_sections[4]:
         st.subheader("Sức khỏe vận hành")
         health1,health2,health3 = st.columns(3)
         health1.metric("Database", "Kết nối tốt", delta="Online")
@@ -3930,7 +3874,7 @@ def admin_dashboard():
         st.dataframe(table_health, use_container_width=True, hide_index=True)
         st.info("Streamlit Community Cloud không cung cấp đầy đủ chỉ số CPU/RAM hoặc uptime tiến trình qua app. Màn hình này chỉ báo cáo trạng thái truy vấn và dữ liệu mà ứng dụng có thể kiểm tra.")
 
-    with tabs[5]:
+    if admin_section == admin_sections[5]:
         st.subheader("Xuất báo cáo")
         report_rows = _admin_query("""SELECT date(transaction_date) AS ngay, kind AS loai, category AS danh_muc,
             SUM(amount) AS tong_tien, COUNT(*) AS so_giao_dich
@@ -3944,7 +3888,7 @@ def admin_dashboard():
         summary_df = pd.DataFrame([{"Chỉ số": "Tài khoản", "Giá trị": users_n}, {"Chỉ số": "Hồ sơ", "Giá trị": profiles_n}, {"Chỉ số": "Giao dịch trong kỳ", "Giá trị": int(tx_total or 0)}, {"Chỉ số": "Tổng thu", "Giá trị": income_total}, {"Chỉ số": "Tổng chi", "Giá trị": expense_total}, {"Chỉ số": "Dòng tiền ròng", "Giá trị": income_total-expense_total}])
         st.download_button("⬇️ Tải báo cáo tổng quan (CSV)", summary_df.to_csv(index=False).encode("utf-8-sig"), file_name=f"finlife_summary_{today.isoformat()}.csv", mime="text/csv", use_container_width=True)
 
-    with tabs[6]:
+    if admin_section == admin_sections[6]:
         st.subheader("Bảo mật và quyền riêng tư")
         st.success("Admin đang ở chế độ chỉ đọc. Không có thao tác xóa, sửa hoặc xem mã truy cập hồ sơ.")
         st.markdown("**Các giới hạn hiện tại**")
@@ -5439,7 +5383,7 @@ elif page == "💬 Trợ lý tài chính":
                 try:
                     profile = active_profile or {}
                     # db_select applies the active profile's ownership filter.
-                    transactions = db_select("transactions", order=("transaction_date", True), limit=300)
+                    transactions = db_select("transactions", order=("transaction_date", True), limit=1000)
                     current_month = date.today().strftime("%Y-%m")
                     budgets = db_select("budgets", filters=[("eq", ("budget_month", current_month))], limit=200)
                     goals = db_select("goals", order=("created_at", True), limit=50)
@@ -7354,82 +7298,32 @@ html body #root [data-testid="stVerticalBlockBorderWrapper"] > div {
 
 
 # =========================================================
-# FINLIFE 3.3 PERFORMANCE MODE
-# Preserve the Aurora color palette while removing expensive stacked animations,
-# backdrop filters and large transition effects that can make Streamlit feel laggy.
+# FINLIFE PERFORMANCE PATCH — keep Aurora colors, reduce GPU work
+# Static gradients remain; expensive continuous animations/blur are disabled.
 # =========================================================
-st.markdown(r"""
+st.markdown("""
 <style>
-/* Static deep-navy / aurora canvas: no continuously repainting background layers. */
-html, body, #root, .stApp,
-[data-testid="stAppViewContainer"],
-[data-testid="stMain"],
-[data-testid="stMainBlockContainer"] {
-  background-color:#071326 !important;
-  background-image:
-    radial-gradient(ellipse at 15% 0%, rgba(22,126,255,.18), transparent 42%),
-    radial-gradient(ellipse at 88% 12%, rgba(0,190,190,.12), transparent 38%),
-    linear-gradient(135deg,#071326 0%,#0a1b35 52%,#08172c 100%) !important;
-  background-attachment:fixed !important;
-}
-/* Disable all decorative motion (including older duplicated CSS layers). */
-html body::before, html body::after,
-#root::before, #root::after,
-.stApp::before, .stApp::after,
+html body::before,
+html body::after,
+#root::before,
+#root::after,
+.stApp::before,
+.stApp::after,
 [data-testid="stAppViewContainer"]::before,
 [data-testid="stAppViewContainer"]::after {
-  animation:none !important;
-  transition:none !important;
-  filter:none !important;
-  will-change:auto !important;
-  opacity:.18 !important;
+    animation: none !important;
+    transition: none !important;
+    will-change: auto !important;
 }
-html body *, html body *::before, html body *::after {
-  scroll-behavior:auto !important;
-}
-/* Backdrop blur forces costly repaints; use solid translucent surfaces instead. */
-[data-testid="stForm"], [data-testid="stExpander"],
-[data-testid="stMetric"], [data-testid="stVerticalBlockBorderWrapper"] > div,
-.profile-intro-card, .profile-info-note, .neon-card {
-  -webkit-backdrop-filter:none !important;
-  backdrop-filter:none !important;
-}
-/* Keep hover feedback subtle and inexpensive. */
-.stButton > button, [data-testid="stDownloadButton"] button {
-  transition:background-color .12s ease, border-color .12s ease !important;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .stApp, .stApp * { animation-duration:0s !important; }
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-# =========================================================
-# FINLIFE 3.3.1 DEEP PERFORMANCE MODE
-# =========================================================
-st.markdown(r"""
-<style>
-/* Keep the Aurora palette but avoid continuously repainting decorative layers. */
-[data-testid="stAppViewContainer"]::before,
-[data-testid="stAppViewContainer"]::after,
-[data-testid="stAppViewContainer"] > .main::before,
-.stApp::before, .stApp::after, body::before, body::after {
-  animation: none !important;
-  transition: none !important;
-  will-change: auto !important;
-}
-/* Remove costly blur/shadow effects on low-powered devices. */
-*, *::before, *::after { scroll-behavior: auto !important; }
-[data-testid="stVerticalBlockBorderWrapper"],
-[data-testid="stForm"], [data-testid="stExpander"] {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-/* Keep controls responsive without large animated transforms. */
-.stButton > button, [data-testid="stDownloadButton"] button {
-  transition: background-color .10s linear, border-color .10s linear !important;
-  transform: none !important;
+html body #root .profile-intro-card,
+html body #root .profile-info-note,
+html body #root [data-testid="stForm"],
+html body #root [data-testid="stExpander"],
+html body #root [data-testid="stMetric"],
+html body #root [data-testid="stVerticalBlockBorderWrapper"] > div,
+html body #root .neon-card {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
 }
 </style>
 """, unsafe_allow_html=True)
