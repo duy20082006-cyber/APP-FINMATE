@@ -29,7 +29,6 @@ except ImportError:
 
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
-
 # Global dark-fintech chart defaults (also applies to direct px.line/px.bar calls).
 pio.templates.default = "plotly_dark"
 
@@ -2865,33 +2864,15 @@ def heading(title, desc=""):
         st.markdown(f'<div class="section-desc">{desc}</div>', unsafe_allow_html=True)
 
 def render_finance_illustration(asset_name, caption=""):
-    """Render a compact native UI section marker; no decorative image assets."""
-    components = {
-        "dashboard_growth": ("▥", "TỔNG QUAN TÀI CHÍNH", "Theo dõi bức tranh tài chính trong một nơi", "Dòng tiền", "Ngân sách", "Tiến độ"),
-        "cashflow": ("↕", "THU CHI & DÒNG TIỀN", "Nắm rõ tiền vào, tiền ra và số dư", "Thu nhập", "Chi tiêu", "Số dư"),
-        "savings_goals": ("◎", "MỤC TIÊU TIẾT KIỆM", "Chia mục tiêu lớn thành những cột mốc dễ thực hiện", "Mục tiêu", "Đã tích lũy", "Còn lại"),
-        "ai_assistant": ("✦", "TRỢ LÝ TÀI CHÍNH", "Trao đổi và nhận gợi ý dựa trên dữ liệu của bạn", "Phân tích", "Gợi ý", "Kế hoạch"),
-    }
-    icon, eyebrow, title, tag1, tag2, tag3 = components.get(
-        str(asset_name), ("◈", "FINLIFE", "Quản lý tài chính cá nhân", "Tổng quan", "Theo dõi", "Lập kế hoạch")
-    )
-    desc = caption or title
-    st.markdown("""<style>
-    .fl-native-intro{display:flex;align-items:center;gap:15px;padding:14px 17px;margin:8px 0 17px;border:1px solid rgba(104,143,205,.25);border-radius:15px;background:linear-gradient(105deg,rgba(20,35,66,.92),rgba(13,45,59,.78));}
-    .fl-native-icon{width:48px;height:48px;flex:0 0 48px;display:grid;place-items:center;border-radius:13px;background:linear-gradient(145deg,rgba(67,205,205,.18),rgba(112,103,230,.22));border:1px solid rgba(104,211,231,.35);color:#83e4e8;font-size:25px;font-weight:800;}
-    .fl-native-copy{min-width:0;flex:1}.fl-native-kicker{font-size:9px;font-weight:800;letter-spacing:1.4px;color:#7edbe7;margin-bottom:3px}.fl-native-title{font-size:16px;font-weight:800;line-height:1.3;color:#f4f7ff;margin-bottom:3px}.fl-native-desc{font-size:12px;line-height:1.5;color:#bacbe4}
-    .fl-native-tags{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}.fl-native-tag{font-size:10px;color:#d7e6f7;padding:4px 8px;border:1px solid rgba(125,159,211,.22);border-radius:999px;background:rgba(70,105,155,.13)}
-    @media(max-width:650px){.fl-native-intro{gap:10px;padding:11px 12px}.fl-native-icon{width:40px;height:40px;flex-basis:40px;font-size:21px}.fl-native-title{font-size:14px}.fl-native-desc{font-size:11px}}
-    </style>""", unsafe_allow_html=True)
-    st.markdown(
-        f'<div class="fl-native-intro"><div class="fl-native-icon">{icon}</div>'
-        f'<div class="fl-native-copy"><div class="fl-native-kicker">{html.escape(eyebrow)}</div>'
-        f'<div class="fl-native-title">{html.escape(title)}</div>'
-        f'<div class="fl-native-desc">{html.escape(desc)}</div>'
-        f'<div class="fl-native-tags"><span class="fl-native-tag">{html.escape(tag1)}</span>'
-        f'<span class="fl-native-tag">{html.escape(tag2)}</span><span class="fl-native-tag">{html.escape(tag3)}</span></div>'
-        f'</div></div>', unsafe_allow_html=True
-    )
+    """Render a bundled, optimized illustration without any external network request."""
+    asset_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "illustrations", f"{asset_name}.webp")
+    if os.path.isfile(asset_path):
+        image_col, text_col = st.columns([1, 3.2], vertical_alignment="center")
+        with image_col:
+            st.image(asset_path, width=190)
+        if caption:
+            with text_col:
+                st.markdown(f'<div class="section-desc" style="padding:12px 0">{html.escape(caption)}</div>', unsafe_allow_html=True)
 
 def metrics(items):
     cols = st.columns(len(items))
@@ -7679,3 +7660,83 @@ html body #root .neon-card {
 }
 </style>
 """, unsafe_allow_html=True)
+
+# =========================================================
+# FINLIFE — VIEWPORT / BOTTOM OVERFLOW FIX
+# Removes horizontal page overflow and the white strip at the bottom
+# while keeping normal vertical scrolling and the existing Aurora theme.
+# =========================================================
+st.markdown("""
+<style>
+html, body, #root {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-height: 100vh !important;
+    margin: 0 !important;
+    padding: 0 !important;
+    overflow-x: hidden !important;
+    background-color: #071326 !important;
+}
+body {
+    min-width: 0 !important;
+}
+#root, #root > div, #root .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stMain"] {
+    width: 100% !important;
+    max-width: 100% !important;
+    min-width: 0 !important;
+    box-sizing: border-box !important;
+    overflow-x: clip !important;
+}
+#root .stApp {
+    min-height: 100vh !important;
+    height: auto !important;
+    margin: 0 !important;
+    background-color: transparent !important;
+}
+#root [data-testid="stAppViewContainer"] {
+    min-height: 100vh !important;
+    height: auto !important;
+    padding-bottom: 0 !important;
+    background-color: transparent !important;
+}
+#root [data-testid="stMainBlockContainer"],
+#root .block-container {
+    box-sizing: border-box !important;
+    max-width: 1440px !important;
+    width: 100% !important;
+    min-width: 0 !important;
+    padding-bottom: 1.25rem !important;
+}
+#root [data-testid="stSidebar"] {
+    max-width: 100vw !important;
+}
+#root img, #root svg, #root canvas, #root iframe,
+#root video, #root table {
+    max-width: 100% !important;
+}
+#root [data-testid="stHorizontalBlock"] {
+    flex-wrap: wrap !important;
+    min-width: 0 !important;
+}
+#root .stApp::before,
+#root .stApp::after,
+html body::before,
+html body::after,
+#root [data-testid="stAppViewContainer"]::before,
+#root [data-testid="stAppViewContainer"]::after {
+    inset: 0 !important;
+    max-width: 100vw !important;
+    pointer-events: none !important;
+}
+@media (max-width: 760px) {
+    #root [data-testid="stMainBlockContainer"],
+    #root .block-container {
+        padding-left: 1rem !important;
+        padding-right: 1rem !important;
+    }
+}
+</style>
+""", unsafe_allow_html=True)
+
