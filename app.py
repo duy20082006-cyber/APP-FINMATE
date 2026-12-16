@@ -3983,12 +3983,6 @@ def admin_dashboard():
 
 
 
-    # Admin session is independent of the regular personal-profile session.
-    if st.session_state.get("is_admin"):
-        admin_dashboard()
-        st.stop()
-
-
     if "authenticated" not in st.session_state:
         st.session_state.authenticated = False
 
@@ -4041,6 +4035,12 @@ def admin_dashboard():
         if st.button("Quay lại màn hình hồ sơ"):
             st.rerun()
         st.stop()
+
+# Admin routing must run at module level, before the personal-profile gate.
+# Otherwise a successful Admin login is sent back to the profile access screen.
+if st.session_state.get("is_admin"):
+    admin_dashboard()
+    st.stop()
 
 # Authentication boundary: do not render the personal sidebar or any private
 # navigation when no profile is active. Keep this at module level, before NAV_GROUPS.
