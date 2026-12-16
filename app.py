@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 FINLIFE
-Streamlit + Neon PostgreSQL + Personal Profile Code + Gemini AI + Performance Optimizations
+Streamlit + Neon PostgreSQL + Personal Profile Code + Gemini AI + Deep Performance Optimizations
 Run: streamlit run app.py
 """
 
@@ -2349,31 +2349,61 @@ def _get_neon_pool(database_url):
         raise RuntimeError(
             "Thiếu psycopg hoặc psycopg-pool. Hãy kiểm tra requirements.txt và triển khai lại."
         ) from exc
+    # Neon Free may need several seconds to wake from autosuspend. Keep the
+    # pool small, but allow enough time for cold starts instead of failing at 8s.
     return ConnectionPool(
         conninfo=database_url,
-        min_size=1,
-        max_size=8,
-        timeout=10,
+        min_size=0,
+        max_size=4,
+        timeout=30,
+        max_idle=45,
+        max_lifetime=1800,
+        reconnect_timeout=30,
         kwargs={
             "row_factory": dict_row,
-            "connect_timeout": 8,
+            "connect_timeout": 20,
             "options": "-c search_path=public",
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
         },
         open=True,
     )
 
 
+def _reset_neon_pool():
+    """Close and discard the cached pool so an Admin retry can reconnect cleanly."""
+    try:
+        pool = _get_neon_pool(DATABASE_URL)
+        pool.close(timeout=2)
+    except Exception:
+        pass
+    try:
+        _get_neon_pool.clear()
+    except Exception:
+        pass
+
+
 def db_connection():
     """Use pooled Neon connections; retain Turso and local SQLite compatibility."""
     if USE_NEON:
-        try:
-            pool = _get_neon_pool(DATABASE_URL)
-            return pool.getconn(timeout=10)
-        except Exception as exc:
-            raise RuntimeError(
-                "Không lấy được kết nối từ Neon. Hãy kiểm tra DATABASE_URL, trạng thái Neon "
-                "và giới hạn kết nối. Chi tiết: " + str(exc)[:240]
-            ) from exc
+        last_error = None
+        # One short retry helps when Neon Free is waking from autosuspend.
+        for attempt in range(2):
+            try:
+                pool = _get_neon_pool(DATABASE_URL)
+                return pool.getconn(timeout=30)
+            except Exception as exc:
+                last_error = exc
+                if attempt == 0:
+                    import time as _time
+                    _time.sleep(1.0)
+        raise RuntimeError(
+            "Không lấy được kết nối từ Neon sau khi chờ tối đa 30 giây. "
+            "Hãy kiểm tra Neon có đang Active, DATABASE_URL có đúng và project còn hạn mức. "
+            "Chi tiết: " + str(last_error)[:240]
+        ) from last_error
 
     if USE_TURSO:
         try:
@@ -2464,6 +2494,22 @@ def _decode_row(row, description=None):
     return item
 
 
+
+@st.cache_data(ttl=12, max_entries=512, show_spinner=False)
+def _cached_select_query(query, params_json, user_scope, backend_key, database_key):
+    """Cache read-only SELECT results briefly, partitioned by user and database."""
+    params = json.loads(params_json)
+    return db_execute(query, params, "all")
+
+
+def _clear_finlife_read_cache():
+    """Invalidate cached reads after any successful database mutation."""
+    try:
+        _cached_select_query.clear()
+    except Exception:
+        pass
+
+
 def db_execute(query, params=None, fetch="none"):
     conn = db_connection()
     try:
@@ -2484,6 +2530,9 @@ def db_execute(query, params=None, fetch="none"):
         else:
             result = getattr(cur, "rowcount", 0)
         conn.commit()
+        command_match = re.match(r"\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE)\b", str(query), flags=re.IGNORECASE)
+        if command_match:
+            _clear_finlife_read_cache()
         return result
     except Exception:
         try:
@@ -2527,7 +2576,12 @@ def db_select(table, columns="*", filters=None, order=None, limit=500):
         query += f' ORDER BY "{col}" {"DESC" if desc else "ASC"}'
     query += " LIMIT ?"
     values.append(max(1, min(int(limit), 2000)))
-    return db_execute(query, values, "all")
+    # Explicit user scope is part of the cache key. This prevents a result read
+    # for one FINLIFE profile from being reused for another profile.
+    user_scope = str(st.session_state.get("user_id") or "__anonymous__")
+    database_key = DATABASE_URL or TURSO_DATABASE_URL or LOCAL_DB_PATH
+    params_json = json.dumps(values, ensure_ascii=False, default=str)
+    return _cached_select_query(query, params_json, user_scope, DB_BACKEND, database_key)
 
 
 def db_insert(table, payload):
@@ -3730,8 +3784,19 @@ def admin_dashboard():
         db_execute("SELECT 1 AS ok", fetch="one")
         db_latency_ms = (datetime.now() - started).total_seconds() * 1000
     except Exception as exc:
-        st.error("Không thể kết nối cơ sở dữ liệu FINLIFE.")
-        st.caption(f"{type(exc).__name__}: {exc}")
+        st.error("FINLIFE ADMIN chưa kết nối được cơ sở dữ liệu.")
+        st.warning(
+            "Neon Free có thể đang khởi động lại sau thời gian không hoạt động. "
+            "Ứng dụng đã chờ kết nối và thử lại. Hãy thử kết nối lại sau vài giây."
+        )
+        st.caption(f"Chi tiết kỹ thuật: {type(exc).__name__}: {str(exc)[:300]}")
+        col_retry, col_help = st.columns([1, 3])
+        with col_retry:
+            if st.button("↻ Thử kết nối lại", key="admin_retry_neon", use_container_width=True):
+                _reset_neon_pool()
+                st.rerun()
+        with col_help:
+            st.caption("Nếu lỗi lặp lại, kiểm tra Neon Dashboard → Branch production → Compute có trạng thái Active và kiểm tra DATABASE_URL trong Streamlit Secrets.")
         return
 
     # Date filter shared by analytics sections: forward-looking window from today.
@@ -7335,6 +7400,36 @@ html body *, html body *::before, html body *::after {
 }
 @media (prefers-reduced-motion: no-preference) {
   .stApp, .stApp * { animation-duration:0s !important; }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# FINLIFE 3.3.1 DEEP PERFORMANCE MODE
+# =========================================================
+st.markdown(r"""
+<style>
+/* Keep the Aurora palette but avoid continuously repainting decorative layers. */
+[data-testid="stAppViewContainer"]::before,
+[data-testid="stAppViewContainer"]::after,
+[data-testid="stAppViewContainer"] > .main::before,
+.stApp::before, .stApp::after, body::before, body::after {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+/* Remove costly blur/shadow effects on low-powered devices. */
+*, *::before, *::after { scroll-behavior: auto !important; }
+[data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="stForm"], [data-testid="stExpander"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Keep controls responsive without large animated transforms. */
+.stButton > button, [data-testid="stDownloadButton"] button {
+  transition: background-color .10s linear, border-color .10s linear !important;
+  transform: none !important;
 }
 </style>
 """, unsafe_allow_html=True)
