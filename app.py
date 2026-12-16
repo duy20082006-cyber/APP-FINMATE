@@ -2294,13 +2294,18 @@ def require_authenticated_user():
 
 
 def _read_secret(name, default=None):
-    """Read a credential from environment variables or Streamlit Secrets."""
+    """Read a credential from environment variables or Streamlit Secrets safely."""
     value = os.getenv(name)
-    if value:
-        return value.strip()
+    if value is not None and str(value).strip():
+        return str(value).strip().strip('"').strip("'")
     try:
+        # Streamlit Secrets behaves like a mapping. Keep this lookup tolerant of
+        # an absent secrets.toml while never printing credential values.
         value = st.secrets.get(name, default)
-        return str(value).strip() if value else default
+        if value is None:
+            return default
+        cleaned = str(value).strip()
+        return cleaned if cleaned else default
     except Exception:
         return default
 
@@ -3364,7 +3369,12 @@ def profile_access_screen():
         with right:
             st.markdown("### Bắt đầu sử dụng")
             st.caption("Chọn một thao tác bên dưới để tiếp tục.")
-            mode=st.radio("Bạn muốn làm gì?",["Tạo hồ sơ mới","Mở hồ sơ đã có","Đăng nhập Admin"],horizontal=True,key="profile_access_mode")
+            mode=st.radio(
+                "Bạn muốn làm gì?",
+                ["Tạo hồ sơ mới", "Mở hồ sơ đã có", "Khôi phục tài khoản cũ", "Đăng nhập Admin"],
+                horizontal=True,
+                key="profile_access_mode",
+            )
             if mode=="Đăng nhập Admin":
                 with st.form("finlife_admin_login_form"):
                     st.markdown("**Khu vực quản trị FINLIFE**")
@@ -3401,10 +3411,10 @@ def profile_access_screen():
                         _activate_profile(user,code)
                     except Exception as exc:
                         notify_error("Không tạo được hồ sơ",exc)
-            else:
+            elif mode=="Mở hồ sơ đã có":
                 with st.form("open_personal_profile_form"):
                     st.markdown("**Đăng nhập hồ sơ đã có**")
-                    code=st.text_input("Mã truy cập của bạn",placeholder="FL-XXXX-XXXX-XXXX-XXXX",help="Nhập mã FINANCELIFE đã cấp khi tạo hồ sơ.")
+                    code=st.text_input("Mã truy cập của bạn",placeholder="FL-XXXX-XXXX-XXXX-XXXX",help="Nhập mã FINLIFE đã cấp khi tạo hồ sơ.")
                     submitted=st.form_submit_button("Đăng nhập và tiếp tục",type="primary",use_container_width=True)
                 if submitted:
                     try:
@@ -3414,6 +3424,26 @@ def profile_access_screen():
                         if user:_activate_profile(user)
                         else:st.error("Không tìm thấy hồ sơ. Hãy kiểm tra lại mã bạn đã nhập.")
                     except Exception as exc:st.error(str(exc))
+            elif mode=="Khôi phục tài khoản cũ":
+                st.info("Dành cho tài khoản FINLIFE phiên bản trước sử dụng email và mật khẩu. Quá trình chuyển đổi giữ nguyên user ID nên các giao dịch và dữ liệu liên quan vẫn gắn với hồ sơ cũ.")
+                with st.form("legacy_account_migration_form"):
+                    st.markdown("**Chuyển tài khoản email/mật khẩu cũ sang mã hồ sơ FINLIFE**")
+                    legacy_email=st.text_input("Email đã đăng ký trước đây",placeholder="email@example.com")
+                    legacy_password=st.text_input("Mật khẩu cũ",type="password")
+                    migrate_submitted=st.form_submit_button("Xác minh và khôi phục hồ sơ",type="primary",use_container_width=True)
+                if migrate_submitted:
+                    try:
+                        ensure_database_schema_once()
+                        db_execute("SELECT 1 AS ok", fetch="one")
+                        migrated_user,new_code=migrate_legacy_account_to_profile(legacy_email,legacy_password)
+                        st.success("Khôi phục tài khoản thành công. Mã hồ sơ mới của bạn:")
+                        st.code(new_code)
+                        st.warning("Hãy sao chép và lưu mã này ngay. Mã cũ email/mật khẩu sẽ không còn dùng để đăng nhập sau khi chuyển đổi.")
+                        _activate_profile(migrated_user,new_code)
+                    except Exception as exc:
+                        st.error(str(exc))
+            else:
+                st.caption("Đăng nhập quản trị viên.")
             st.markdown('<div class="profile-small-note">💡 <b>Mẹo:</b> Sau khi tạo hồ sơ, hãy sao chép mã được cấp và lưu ở nơi an toàn. Nếu đang ở trong hồ sơ nhưng mất mã, bạn có thể cấp lại mã trong thanh bên.</div>',unsafe_allow_html=True)
 
 
@@ -3650,7 +3680,12 @@ try:
     db_execute("SELECT 1 AS ok", fetch="one")
 except Exception as e:
     st.error("Không thể kết nối cơ sở dữ liệu cho hồ sơ hiện tại.")
-    st.caption("Kiểm tra TURSO_DATABASE_URL, TURSO_AUTH_TOKEN và quyền truy cập database trong Streamlit Cloud → Settings → Secrets.")
+    st.caption("Kiểm tra App → Settings → Secrets. Cần có đầy đủ cả hai biến TURSO_DATABASE_URL e TURSO_AUTH_TOKEN del database FINLIFE cũ.")
+    st.caption(
+        "Trạng thái cấu hình (không hiển thị giá trị bí mật): "
+        f"URL={'đã có' if bool(TURSO_DATABASE_URL) else 'đang thiếu'} · "
+        f"Auth Token={'đã có' if bool(TURSO_AUTH_TOKEN) else 'đang thiếu'}"
+    )
     st.code(f"{type(e).__name__}: {e}")
     if st.button("Thử kết nối lại", key="retry_database_connection"):
         st.rerun()
