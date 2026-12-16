@@ -4047,6 +4047,13 @@ def admin_dashboard():
             st.rerun()
         st.stop()
 
+# Authentication boundary: do not render the personal sidebar or any private
+# navigation when no profile is active. Keep this at module level, before NAV_GROUPS.
+if not st.session_state.get("authenticated") or not st.session_state.get("user_id"):
+    st.session_state["authenticated"] = False
+    profile_access_screen()
+    st.stop()
+
 # =========================================================
 # PERSONAL NAVIGATION – vertical button menu like the reference image
 # =========================================================
