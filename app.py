@@ -2863,6 +2863,17 @@ def heading(title, desc=""):
     if desc:
         st.markdown(f'<div class="section-desc">{desc}</div>', unsafe_allow_html=True)
 
+def render_finance_illustration(asset_name, caption=""):
+    """Render a bundled, optimized illustration without any external network request."""
+    asset_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "illustrations", f"{asset_name}.webp")
+    if os.path.isfile(asset_path):
+        image_col, text_col = st.columns([1, 3.2], vertical_alignment="center")
+        with image_col:
+            st.image(asset_path, width=190)
+        if caption:
+            with text_col:
+                st.markdown(f'<div class="section-desc" style="padding:12px 0">{html.escape(caption)}</div>', unsafe_allow_html=True)
+
 def metrics(items):
     cols = st.columns(len(items))
     for col, (label, value, help_text) in zip(cols, items):
@@ -4549,6 +4560,7 @@ if page == "🧭 Kế hoạch tài chính tổng hợp":
 
 elif page == "🛟 Quỹ dự phòng & tài sản ròng":
     heading("Quỹ dự phòng & tài sản ròng", "Theo dõi số tiền dự phòng và bức tranh tài sản trừ nợ. Các số liệu ở đây là do bạn khai báo.")
+    render_finance_illustration("cashflow", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     assets = db_select("tool_records", filters=[("eq",("tool_key","net_worth_snapshot"))], order=("created_at",True), limit=1)
     latest = assets[0].get("payload",{}) if assets else {}
     c1,c2=st.columns(2)
@@ -4651,6 +4663,7 @@ if page == "🏠 Dashboard":
         '</div></div>',
         unsafe_allow_html=True,
     )
+    render_finance_illustration("dashboard_growth", "Theo dõi dòng tiền, tài sản và tiến độ tài chính trên cùng một nơi.")
     st.markdown("### Bắt đầu với FINANCELIFE")
     st.caption("Bạn không cần sử dụng tất cả chức năng cùng lúc. Hãy làm theo 3 bước dưới đây; hệ thống sẽ tự tổng hợp dữ liệu đã lưu để cập nhật các phần phân tích.")
     step_cols = st.columns(3)
@@ -5035,6 +5048,7 @@ elif page == "📚 Lịch sử thu – chi":
 # =========================================================
 elif page == "📊 Ngân sách cá nhân":
     heading("Ngân sách cá nhân theo tháng", "FINLIFE lấy thu nhập, chi phí cố định và ngân sách linh hoạt từ Hồ sơ cá nhân để gợi ý hạn mức ban đầu. Bạn chỉ cần kiểm tra và điều chỉnh.")
+    render_finance_illustration("cashflow", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     month_date = fl_date_picker("Tháng áp dụng", date.today().replace(day=1), "personal_budget_month")
     budget_month = month_date.strftime("%Y-%m")
     categories = ["Ăn uống", "Nhà ở", "Di chuyển", "Mua sắm", "Giải trí", "Sức khỏe", "Giáo dục", "Hóa đơn", "Du lịch", "Hỗ trợ gia đình", "Khác"]
@@ -5172,6 +5186,7 @@ elif page == "📊 Ngân sách cá nhân":
 # =========================================================
 elif page == "🌈 Dream Goals":
     heading("Mục tiêu tiết kiệm cá nhân", "Đặt mục tiêu, nhập số tiền đang có và theo dõi số tiền còn cần tích lũy.")
+    render_finance_illustration("savings_goals", "Biến kế hoạch mua nhà, du lịch hay học tập thành mục tiêu có thể theo dõi.")
     with st.form("goal_form", clear_on_submit=True):
         c1,c2 = st.columns(2)
         with c1:
@@ -5234,6 +5249,7 @@ elif page == "🌈 Dream Goals":
 # =========================================================
 elif page == "💼 Freelancer Workspace":
     heading("Quản lý công việc và thu nhập Freelancer", "Tự ghi thông tin khách hàng, dự án, giá trị hợp đồng và khoản tiền bạn đã nhận. Dữ liệu chỉ hiển thị trong hồ sơ của bạn.")
+    render_finance_illustration("dashboard_growth", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     tab1,tab2 = st.tabs(["Khách hàng","Dự án"])
     with tab1:
         with st.form("client_form",clear_on_submit=True):
@@ -5320,6 +5336,7 @@ elif page == "📅 Financial Calendar":
 # =========================================================
 elif page == "🏆 Saving Challenge":
     heading("Thử thách tiết kiệm cá nhân", "Đặt một mục tiêu tiết kiệm trong khoảng thời gian cụ thể và cập nhật số tiền đã dành dụm.")
+    render_finance_illustration("savings_goals", "Chia mục tiêu lớn thành từng cột mốc nhỏ và duy trì thói quen tiết kiệm.")
     with st.form("challenge_form",clear_on_submit=True):
         title = st.text_input("Tên thử thách",placeholder="Tiết kiệm 5 triệu trong 30 ngày")
         target = st.number_input("Mục tiêu tiết kiệm (VNĐ)",min_value=0.0,step=100000.0)
@@ -5620,6 +5637,7 @@ elif page == "💬 Trợ lý tài chính":
       <p>Hỏi về dòng tiền, ngân sách, tiết kiệm và khoản nợ. Gemini sẽ phân tích dựa trên dữ liệu của hồ sơ đang mở và giải thích theo cách dễ áp dụng.</p>
     </div>
     """, unsafe_allow_html=True)
+    render_finance_illustration("ai_assistant", "Trợ lý hỗ trợ bạn đọc hiểu dữ liệu, lập ngân sách và xây dựng thói quen tài chính tốt hơn.")
 
     gemini_ready = bool(get_api_key()) and genai is not None
     if gemini_ready:
@@ -5734,6 +5752,7 @@ elif page == "💬 Trợ lý tài chính":
 
 elif page == "💠 Financial Health Score":
     heading("Financial Health Score", "Điểm sức khỏe tài chính 0–100 được tính minh bạch từ dữ liệu của hồ sơ hiện tại.")
+    render_finance_illustration("dashboard_growth", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     try:
         tx_rows = db_select("transactions", order=("transaction_date", True), limit=2000)
         debts = db_select("debt_accounts", order=("created_at", False), limit=300)
@@ -5787,6 +5806,7 @@ elif page == "💠 Financial Health Score":
 
 elif page == "🔮 Cashflow Forecast":
     heading("Dự báo dòng tiền 6 tháng", "Dự báo tham khảo từ trung bình giao dịch gần đây hoặc thông tin nền trong hồ sơ.")
+    render_finance_illustration("cashflow", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     try:
         tx_rows=db_select("transactions",order=("transaction_date",True),limit=2000)
         df=pd.DataFrame(tx_rows)
@@ -5898,6 +5918,7 @@ elif page == "💳 Debt Manager":
 
 elif page == "📑 Monthly Report":
     heading("Báo cáo tài chính hàng tháng", "Tổng hợp giao dịch thực tế, ngân sách và tiến độ mục tiêu trong tháng bạn chọn.")
+    render_finance_illustration("dashboard_growth", "Nhìn lại thu chi, dòng tiền ròng và tiến độ tài chính theo tháng.")
     report_month=fl_date_picker("Chọn tháng báo cáo", date.today().replace(day=1), "monthly_report_month").strftime("%Y-%m")
     try:
         rows=db_select("transactions",order=("transaction_date",True),limit=2000)
@@ -6005,6 +6026,7 @@ elif page == "— 7 CÔNG CỤ TÀI CHÍNH —":
 
 elif page == "⏱️ Rate Calculator":
     heading("Tính giá dịch vụ Freelancer", "Ước tính mức giá theo giờ và báo giá dự án dựa trên thu nhập mong muốn, chi phí và thời gian làm việc.")
+    render_finance_illustration("dashboard_growth", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     st.info("Cách hiểu: hệ thống ước tính doanh thu cần có để đạt thu nhập mong muốn sau chi phí và thuế, sau đó chia cho số giờ có thể tính phí.")
     c1,c2 = st.columns(2)
     with c1:
@@ -6401,6 +6423,7 @@ elif page == "🎯 Goal Priority Planner":
 # =========================================================
 elif page == "🗓️ Monthly Auto Review":
     heading("Đánh giá tài chính tháng", "Tự động tổng kết tháng hiện tại, so sánh với tháng trước và đưa ra gợi ý điều chỉnh. Báo cáo chỉ dựa trên giao dịch thực tế đã lưu.")
+    render_finance_illustration("cashflow", "Phân tích các khoản thu, chi và biến động dòng tiền để điều chỉnh kế hoạch.")
     try:
         rows=db_select("transactions",order=("transaction_date",True),limit=2000)
         df=pd.DataFrame(rows)
