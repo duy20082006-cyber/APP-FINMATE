@@ -2875,21 +2875,42 @@ def heading(title, desc=""):
         st.markdown(f'<div class="section-desc">{desc}</div>', unsafe_allow_html=True)
 
 def render_finance_illustration(asset_name, caption=""):
-    """Render an illustration embedded directly in app.py; no external asset files needed."""
+    """Render a prominent, responsive illustration card using images embedded in app.py."""
     encoded = _FL_EMBEDDED_ILLUSTRATIONS.get(str(asset_name))
     if not encoded:
         return
     try:
         image_bytes = base64.b64decode(encoded)
-        image_col, text_col = st.columns([1, 3.2], vertical_alignment="center")
+        titles = {
+            "dashboard_growth": ("BỨC TRANH TÀI CHÍNH", "Nắm bắt tình hình tài chính của bạn"),
+            "cashflow": ("DÒNG TIỀN CÁ NHÂN", "Theo dõi thu nhập và chi tiêu rõ ràng hơn"),
+            "savings_goals": ("MỤC TIÊU TIẾT KIỆM", "Biến kế hoạch thành những cột mốc cụ thể"),
+            "ai_assistant": ("TRỢ LÝ TÀI CHÍNH AI", "Cùng bạn hiểu dữ liệu và lên kế hoạch tốt hơn"),
+        }
+        eyebrow, title = titles.get(str(asset_name), ("FINLIFE · PERSONAL FINANCE", "Quản lý tài chính thông minh hơn"))
+        st.markdown(
+            """<style>
+            .fl-illustration-card{display:flex;align-items:center;gap:clamp(18px,3vw,34px);padding:18px 24px;margin:12px 0 24px;border:1px solid rgba(104,151,225,.32);border-radius:22px;background:linear-gradient(115deg,rgba(22,39,78,.97),rgba(13,31,57,.97) 58%,rgba(12,74,91,.86));box-shadow:0 12px 30px rgba(0,0,0,.18);overflow:hidden;}
+            .fl-illustration-copy{flex:1;min-width:0;padding:8px 4px;}
+            .fl-illustration-kicker{font-size:11px;font-weight:800;letter-spacing:1.6px;color:#78dcff;margin-bottom:9px;}
+            .fl-illustration-title{font-size:clamp(19px,2.2vw,27px);line-height:1.25;font-weight:800;color:#f5f8ff;margin-bottom:9px;}
+            .fl-illustration-desc{font-size:14px;line-height:1.75;color:#c9d9f2;max-width:620px;}
+            @media(max-width:700px){.fl-illustration-card{padding:13px 15px;gap:12px}.fl-illustration-copy{padding:2px}.fl-illustration-kicker{font-size:9px}.fl-illustration-title{font-size:17px}.fl-illustration-desc{font-size:12px}}
+            </style>""",
+            unsafe_allow_html=True,
+        )
+        image_col, text_col = st.columns([1.15, 2.0], vertical_alignment="center", gap="large")
         with image_col:
-            st.image(BytesIO(image_bytes), width=190)
-        if caption:
-            with text_col:
-                st.markdown(
-                    f'<div class="section-desc" style="padding:12px 0">{html.escape(caption)}</div>',
-                    unsafe_allow_html=True,
-                )
+            st.image(BytesIO(image_bytes), use_container_width=True)
+        with text_col:
+            st.markdown(
+                f'<div class="fl-illustration-card"><div class="fl-illustration-copy">'
+                f'<div class="fl-illustration-kicker">{html.escape(eyebrow)}</div>'
+                f'<div class="fl-illustration-title">{html.escape(title)}</div>'
+                f'<div class="fl-illustration-desc">{html.escape(caption)}</div>'
+                f'</div></div>',
+                unsafe_allow_html=True,
+            )
     except Exception as exc:
         st.caption(f"Không thể hiển thị hình minh họa: {html.escape(str(exc))}")
 
