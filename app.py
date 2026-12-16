@@ -22,9 +22,6 @@ import plotly.express as px
 import plotly.io as pio
 import streamlit as st
 
-# Fixed Admin password (as requested). Keep repository private to protect it.
-ADMIN_PASSWORD = "804271936508"
-
 # Global dark-fintech chart defaults (also applies to direct px.line/px.bar calls).
 pio.templates.default = "plotly_dark"
 
@@ -2313,6 +2310,7 @@ TURSO_AUTH_TOKEN = _read_secret("TURSO_AUTH_TOKEN")
 CLOUDINARY_CLOUD_NAME = _read_secret("CLOUDINARY_CLOUD_NAME")
 CLOUDINARY_API_KEY = _read_secret("CLOUDINARY_API_KEY")
 CLOUDINARY_API_SECRET = _read_secret("CLOUDINARY_API_SECRET")
+ADMIN_PASSWORD = _read_secret("ADMIN_PASSWORD")
 
 TURSO_CONFIG_INCOMPLETE = bool(TURSO_DATABASE_URL) != bool(TURSO_AUTH_TOKEN)
 USE_TURSO = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN)
@@ -3356,7 +3354,9 @@ def profile_access_screen():
                     admin_password=st.text_input("Mật khẩu Admin",type="password",placeholder="Nhập mật khẩu quản trị")
                     admin_submitted=st.form_submit_button("Đăng nhập Admin",type="primary",use_container_width=True)
                 if admin_submitted:
-                    if secrets.compare_digest(str(admin_password), ADMIN_PASSWORD):
+                    if not ADMIN_PASSWORD:
+                        st.error("Chưa cấu hình ADMIN_PASSWORD trong Streamlit Secrets.")
+                    elif secrets.compare_digest(str(admin_password), str(ADMIN_PASSWORD)):
                         st.session_state["is_admin"] = True
                         try:
                             db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thành công"])
