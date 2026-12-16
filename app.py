@@ -22,6 +22,13 @@ import plotly.express as px
 import plotly.io as pio
 import streamlit as st
 
+try:
+    from google import genai
+except ImportError:
+    genai = None
+
+GEMINI_MODEL = "gemini-3.5-flash-lite"
+
 # Global dark-fintech chart defaults (also applies to direct px.line/px.bar calls).
 pio.templates.default = "plotly_dark"
 
@@ -2312,16 +2319,17 @@ def _read_secret(name, default=None):
 
 TURSO_DATABASE_URL = _read_secret("TURSO_DATABASE_URL")
 TURSO_AUTH_TOKEN = _read_secret("TURSO_AUTH_TOKEN")
+# Neon/PostgreSQL is the recommended persistent store for Streamlit Community Cloud.
+# DATABASE_URL is the standard Neon connection string; NEON_DATABASE_URL is accepted too.
+DATABASE_URL = _read_secret("DATABASE_URL") or _read_secret("NEON_DATABASE_URL")
 CLOUDINARY_CLOUD_NAME = _read_secret("CLOUDINARY_CLOUD_NAME")
 CLOUDINARY_API_KEY = _read_secret("CLOUDINARY_API_KEY")
 CLOUDINARY_API_SECRET = _read_secret("CLOUDINARY_API_SECRET")
 
 TURSO_CONFIG_INCOMPLETE = bool(TURSO_DATABASE_URL) != bool(TURSO_AUTH_TOKEN)
-# Backward-compatible database selection:
-# - Both Turso secrets present: use Turso.
-# - Neither secret present (the user's original setup): use local SQLite automatically.
-# - Only one Turso secret present: use SQLite rather than blocking app startup.
-USE_TURSO = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN)
+USE_NEON = bool(DATABASE_URL)
+USE_TURSO = bool(TURSO_DATABASE_URL and TURSO_AUTH_TOKEN) and not USE_NEON
+DB_BACKEND = "neon" if USE_NEON else ("turso" if USE_TURSO else "sqlite")
 LOCAL_DB_PATH = os.path.abspath(
     os.getenv(
         "FINANCELIFE_DB_PATH",
@@ -2331,7 +2339,25 @@ LOCAL_DB_PATH = os.path.abspath(
 
 
 def db_connection():
-    """Use Turso when fully configured; otherwise restore the original SQLite fallback."""
+    """Use durable Neon PostgreSQL first, then Turso, then local SQLite fallback."""
+    if USE_NEON:
+        try:
+            import psycopg
+            from psycopg.rows import dict_row
+        except ImportError as exc:
+            raise RuntimeError(
+                "Chưa cài psycopg. Hãy kiểm tra requirements.txt và triển khai lại ứng dụng."
+            ) from exc
+        try:
+            # Use Neon pooled URL (-pooler) for normal Streamlit request traffic.
+            return psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
+        except Exception as exc:
+            raise RuntimeError(
+                "Không kết nối được Neon PostgreSQL. Hãy kiểm tra DATABASE_URL trong "
+                "Streamlit Secrets và trạng thái project Neon. Ứng dụng không tự chuyển "
+                "sang SQLite để tránh tạo kho dữ liệu rỗng ngoài ý muốn."
+            ) from exc
+
     if USE_TURSO:
         try:
             import turso_serverless
@@ -2344,11 +2370,11 @@ def db_connection():
         except Exception as exc:
             raise RuntimeError(
                 "Đã khai báo Turso nhưng không kết nối được. Hãy kiểm tra URL, Auth Token "
-                "và quyền truy cập database. Ứng dụng không tự chuyển sang SQLite để tránh "
-                "tạo một kho dữ liệu rỗng ngoài ý muốn."
+                "và quyền truy cập database. Ứng dụng không tự chuyển sang SQLite."
             ) from exc
 
-    # No Turso account/secrets: use SQLite automatically, as in the earlier FINLIFE setup.
+    # Local SQLite remains available for development/testing only. Streamlit Community
+    # Cloud does not guarantee persistence of files in the app container.
     db_dir = os.path.dirname(LOCAL_DB_PATH)
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
@@ -2359,13 +2385,29 @@ def db_connection():
     return conn
 
 
-def _normalise_sql(query):
-    """Normalize placeholders and timestamps retained from the earlier SQL layer."""
+def _adapt_schema_sql(query):
+    """Translate the small SQLite-specific schema fragment used by FINLIFE to PostgreSQL."""
     query = str(query)
-    query = query.replace("%s", "?")
-    query = re.sub(r"\bNOW\(\)", "CURRENT_TIMESTAMP", query, flags=re.IGNORECASE)
+    if DB_BACKEND == "neon":
+        query = query.replace(
+            "lower(hex(randomblob(16)))",
+            "replace(gen_random_uuid()::text, '-', '')"
+        )
     return query
 
+
+def _normalise_sql(query):
+    """Normalize SQL placeholders and date expressions for the selected backend."""
+    query = str(query)
+    query = re.sub(r"\bNOW\(\)", "CURRENT_TIMESTAMP", query, flags=re.IGNORECASE)
+    if DB_BACKEND == "neon":
+        # The app's SQL layer uses SQLite-style '?' placeholders; psycopg uses '%s'.
+        query = query.replace("?", "%s")
+        # PostgreSQL uses CAST(... AS DATE), not SQLite's date(value) helper.
+        query = re.sub(r"\bdate\(([^()]+)\)", r"CAST(\1 AS DATE)", query, flags=re.IGNORECASE)
+    else:
+        query = query.replace("%s", "?")
+    return query
 
 def _decode_row(row, description=None):
     """Convert SQLite/libSQL/Turso DB-API rows into dictionaries."""
@@ -2548,7 +2590,7 @@ def safe_float(value, default=0):
 
 def notify_error(prefix, exc):
     st.error(f"{prefix}: {str(exc)}")
-    st.caption("Kiểm tra kết nối Turso hoặc SQLite cục bộ và cấu hình Cloudinary (nếu có tải ảnh).")
+    st.caption("Kiểm tra DATABASE_URL (Neon), cấu hình Turso nếu sử dụng, hoặc SQLite cục bộ khi chạy thử.")
 
 def configure_cloudinary():
     if CLOUDINARY_CLOUD_NAME and CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET:
@@ -2709,6 +2751,107 @@ def clear_ai_chat_history():
         db_delete("tool_records", row["id"])
 
 
+def get_api_key():
+    """Read Gemini API key from Streamlit Secrets or environment."""
+    return _read_secret("GOOGLE_API_KEY", default="") or ""
+
+
+def get_ai_client():
+    api_key = get_api_key()
+    if not api_key or genai is None:
+        return None
+    return genai.Client(api_key=api_key)
+
+
+def build_gemini_financial_context(profile, transactions, budgets, goals):
+    """Build a minimized financial context for the currently authenticated profile."""
+    safe_profile_fields = (
+        "monthly_income", "fixed_expenses", "variable_budget",
+        "family_support_monthly", "monthly_debt_payment", "debt_balance",
+        "savings_balance", "emergency_fund", "dependents",
+        "children_count", "family_status", "income_source",
+        "expense_source", "financial_priority",
+    )
+    safe_profile = {k: profile.get(k) for k in safe_profile_fields if k in (profile or {})}
+    safe_transactions = []
+    for row in (transactions or [])[:80]:
+        safe_transactions.append({
+            "date": row.get("transaction_date"),
+            "type": row.get("kind"),
+            "category": row.get("category"),
+            "amount": safe_float(row.get("amount")),
+        })
+    safe_budgets = []
+    for row in (budgets or [])[:40]:
+        safe_budgets.append({
+            "month": row.get("budget_month"),
+            "category": row.get("category"),
+            "planned_amount": safe_float(row.get("planned_amount")),
+        })
+    safe_goals = []
+    for row in (goals or [])[:20]:
+        safe_goals.append({
+            "name": str(row.get("name") or "")[:100],
+            "goal_type": row.get("goal_type"),
+            "target_amount": safe_float(row.get("target_amount")),
+            "saved_amount": safe_float(row.get("saved_amount")),
+            "due_date": row.get("due_date"),
+            "status": row.get("status"),
+        })
+    return {
+        "profile_financial_summary": safe_profile,
+        "recent_transactions": safe_transactions,
+        "budgets": safe_budgets,
+        "saving_goals": safe_goals,
+        "currency": "VND",
+        "today": date.today().isoformat(),
+    }
+
+
+def generate_gemini_financial_reply(question, profile, transactions, budgets, goals, history=None):
+    """Generate a Vietnamese answer using Gemini and only current-profile financial data."""
+    client = get_ai_client()
+    if client is None:
+        if genai is None:
+            raise RuntimeError("Thiếu thư viện google-genai. Hãy triển khai lại requirements.txt.")
+        raise RuntimeError("Chưa cấu hình GOOGLE_API_KEY trong Streamlit Secrets.")
+
+    context = build_gemini_financial_context(profile or {}, transactions or [], budgets or [], goals or [])
+    conversation = []
+    for item in (history or [])[-10:]:
+        role = "Người dùng" if item.get("role") == "user" else "Trợ lý"
+        content = str(item.get("content") or "")[:1500]
+        if content:
+            conversation.append(f"{role}: {content}")
+
+    system_prompt = (
+        "Bạn là FINLIFE Gemini AI, trợ lý tài chính cá nhân nói tiếng Việt. "
+        "Trả lời thân thiện, rõ ràng, có cấu trúc và ưu tiên số liệu trong ngữ cảnh. "
+        "Đơn vị tiền là VND. Không tự bịa dữ liệu hoặc giao dịch; nếu thiếu dữ liệu, hãy nói rõ. "
+        "Phân biệt giao dịch thực tế với số liệu người dùng khai báo trong hồ sơ. "
+        "Không yêu cầu mật khẩu, mã hồ sơ, OTP hoặc API key. "
+        "Không tự ý tạo, sửa hoặc xóa giao dịch; bạn chỉ phân tích và đề xuất. "
+        "Không khẳng định là chuyên gia tư vấn đầu tư, thuế hoặc pháp lý; khi nói về đầu tư phải nêu rủi ro và không cam kết lợi nhuận. "
+        "Chỉ sử dụng dữ liệu tài chính được cung cấp trong ngữ cảnh; không suy đoán dữ liệu cá nhân khác."
+    )
+    prompt = (
+        f"{system_prompt}\n\n"
+        f"DỮ LIỆU TÀI CHÍNH CỦA HỒ SƠ ĐANG ĐĂNG NHẬP (JSON):\n"
+        f"{json.dumps(context, ensure_ascii=False, default=str)}\n\n"
+        f"LỊCH SỬ HỘI THOẠI GẦN ĐÂY:\n{chr(10).join(conversation) if conversation else 'Chưa có.'}\n\n"
+        f"CÂU HỎI HIỆN TẠI: {str(question)[:2500]}\n\n"
+        "Hãy trả lời trực tiếp bằng tiếng Việt. Nếu có phép tính, trình bày kết quả và giả định ngắn gọn."
+    )
+    try:
+        response = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
+    except Exception as exc:
+        raise RuntimeError(f"Gemini API không phản hồi: {str(exc)[:300]}") from exc
+    answer = getattr(response, "text", None)
+    if not answer or not str(answer).strip():
+        raise RuntimeError("Gemini không trả về nội dung. Vui lòng thử lại sau.")
+    return str(answer).strip()
+
+
 def normalize_chat_text(value):
     """Normalize Vietnamese text so the local intent matcher is accent-insensitive."""
     value = unicodedata.normalize("NFD", str(value or "").lower())
@@ -2797,7 +2940,7 @@ def generate_local_financial_reply(question, profile, transactions, budgets, goa
 
     if any(term in question_norm for term in ["xin chao", "chao ban", "hello", "ban oi"]) or question_norm.strip() in {"hi", "hey"} or question_norm.strip().startswith("hi "):
         return (
-            "Chào bạn! Mình là **Trợ lý tài chính FINLIFE**. Mình phân tích dữ liệu bằng công thức và quy tắc có sẵn, không cần API key và không gửi dữ liệu sang dịch vụ AI bên ngoài.\n\n"
+            "Chào bạn! Mình là **Trợ lý tài chính FINLIFE**. Khi Gemini chưa được cấu hình, mình có thể trả lời một số câu hỏi cơ bản bằng quy tắc nội bộ.\n\n"
             "Bạn có thể hỏi về tổng quan tài chính, thu nhập, chi tiêu, ngân sách, tiết kiệm, nợ hoặc nghĩa vụ gia đình. Ví dụ: **‘Tháng này tôi chi nhiều nhất vào khoản nào?’**"
         )
 
@@ -3259,17 +3402,15 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_a
 
 
 def initialize_database_schema():
-    """Create all FINANCELIFE tables and indexes in Turso or local SQLite."""
+    """Create FINLIFE tables in Neon PostgreSQL, Turso, or local SQLite."""
     conn = db_connection()
     try:
-        if not USE_TURSO:
+        if DB_BACKEND == "sqlite":
             conn.execute("PRAGMA journal_mode = WAL")
-        # The Turso HTTP driver exposes DB-API execute(), not sqlite3.executescript().
-        # The schema contains ordinary CREATE TABLE/INDEX statements separated by semicolons.
         for statement in SQLITE_SCHEMA_SQL.split(";"):
             statement = statement.strip()
             if statement:
-                conn.execute(statement)
+                conn.execute(_adapt_schema_sql(statement))
         conn.commit()
         return True
     except Exception:
@@ -3285,6 +3426,76 @@ def initialize_database_schema():
             pass
 
 
+def migrate_local_sqlite_to_neon_once():
+    """One-time, non-destructive import of an existing local SQLite DB into an empty Neon DB.
+
+    This only runs when DATABASE_URL is configured and the local DB file is present.
+    It never overwrites rows in Neon. If Neon already has users, it skips migration.
+    """
+    if DB_BACKEND != "neon" or not os.path.isfile(LOCAL_DB_PATH):
+        return {"status": "not_needed", "copied": 0}
+
+    source = sqlite3.connect(LOCAL_DB_PATH, timeout=30)
+    source.row_factory = sqlite3.Row
+    target = db_connection()
+    tables = [
+        "users", "profiles", "transactions", "budgets", "goals",
+        "freelancer_clients", "freelancer_projects", "calendar_events",
+        "saving_challenges", "tool_records", "debt_accounts",
+        "financial_habits", "habit_logs", "admin_audit_logs"
+    ]
+    copied = 0
+    try:
+        target.execute("""CREATE TABLE IF NOT EXISTS finlife_migrations (
+            migration_key TEXT PRIMARY KEY,
+            completed_at TIMESTAMPTZ NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            rows_copied INTEGER NOT NULL DEFAULT 0
+        )""")
+        done = target.execute(
+            "SELECT migration_key FROM finlife_migrations WHERE migration_key=%s",
+            ("sqlite_to_neon_v1",)
+        ).fetchone()
+        if done:
+            return {"status": "already_done", "copied": 0}
+
+        existing_users = target.execute("SELECT COUNT(*) AS n FROM users").fetchone()["n"]
+        if int(existing_users or 0) > 0:
+            target.execute(
+                "INSERT INTO finlife_migrations(migration_key, rows_copied) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+                ("sqlite_to_neon_v1_skipped_nonempty", 0)
+            )
+            target.commit()
+            return {"status": "skipped_nonempty", "copied": 0}
+
+        source_tables = {r[0] for r in source.execute(
+            "SELECT name FROM sqlite_master WHERE type='table'").fetchall()}
+        for table in tables:
+            if table not in source_tables:
+                continue
+            rows = source.execute(f'SELECT * FROM "{table}"').fetchall()
+            if not rows:
+                continue
+            columns = [d[0] for d in source.execute(f'SELECT * FROM "{table}" LIMIT 0').description]
+            col_sql = ", ".join(f'"{c}"' for c in columns)
+            placeholders = ", ".join(["%s"] * len(columns))
+            insert_sql = f'INSERT INTO "{table}" ({col_sql}) VALUES ({placeholders}) ON CONFLICT DO NOTHING'
+            for row in rows:
+                target.execute(insert_sql, tuple(row[c] for c in columns))
+                copied += 1
+        target.execute(
+            "INSERT INTO finlife_migrations(migration_key, rows_copied) VALUES (%s,%s) ON CONFLICT DO NOTHING",
+            ("sqlite_to_neon_v1", copied)
+        )
+        target.commit()
+        return {"status": "completed", "copied": copied}
+    except Exception:
+        target.rollback()
+        raise
+    finally:
+        source.close()
+        target.close()
+
+
 def ensure_profile_family_columns():
     """Add family-context fields to older profile databases without losing existing data."""
     required_columns = {
@@ -3293,7 +3504,14 @@ def ensure_profile_family_columns():
         "family_support_monthly": "REAL NOT NULL DEFAULT 0",
     }
     try:
-        rows = db_execute("PRAGMA table_info(profiles)", fetch="all")
+        if DB_BACKEND == "neon":
+            rows = db_execute(
+                "SELECT column_name AS name FROM information_schema.columns "
+                "WHERE table_schema = current_schema() AND table_name = %s",
+                ["profiles"], "all"
+            )
+        else:
+            rows = db_execute("PRAGMA table_info(profiles)", fetch="all")
         existing = {str(row.get("name")) for row in rows}
     except Exception:
         existing = set()
@@ -3309,7 +3527,7 @@ def ensure_profile_family_columns():
 
 def ensure_budgets_table():
     """Repair older databases where the budgets table was not created."""
-    db_execute("""CREATE TABLE IF NOT EXISTS budgets (
+    db_execute(_adapt_schema_sql("""CREATE TABLE IF NOT EXISTS budgets (
         id TEXT PRIMARY KEY DEFAULT (lower(hex(randomblob(16)))),
         user_id TEXT NOT NULL REFERENCES users(id) ON DELETE CASCADE,
         budget_month TEXT NOT NULL,
@@ -3318,7 +3536,7 @@ def ensure_budgets_table():
         note TEXT NOT NULL DEFAULT '',
         created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
         UNIQUE (user_id, budget_month, category)
-    )""")
+    )"""))
     db_execute("CREATE INDEX IF NOT EXISTS idx_budgets_user_month ON budgets(user_id, budget_month)")
     # A lightweight read verifies that the table exists before the app renders any page.
     db_execute("SELECT id, user_id, budget_month, category, planned_amount FROM budgets LIMIT 0", fetch="all")
@@ -3328,6 +3546,7 @@ def ensure_budgets_table():
 def ensure_database_schema_once():
     """Create and verify database tables once per running Streamlit server."""
     initialize_database_schema()
+    migrate_local_sqlite_to_neon_once()
     ensure_budgets_table()
     ensure_profile_family_columns()
     return True
@@ -3655,11 +3874,9 @@ try:
     db_execute("SELECT 1 AS ok", fetch="one")
 except Exception as e:
     st.error("Không thể kết nối cơ sở dữ liệu cho hồ sơ hiện tại.")
-    st.caption("Kiểm tra App → Settings → Secrets. Cần có đầy đủ cả hai biến TURSO_DATABASE_URL e TURSO_AUTH_TOKEN del database FINLIFE cũ.")
+    st.caption("Kiểm tra App → Settings → Secrets. Để lưu dữ liệu lâu dài trên Streamlit Cloud, hãy khai báo DATABASE_URL của Neon. Nếu dùng Turso, cần cả TURSO_DATABASE_URL và TURSO_AUTH_TOKEN.")
     st.caption(
-        "Trạng thái cấu hình (không hiển thị giá trị bí mật): "
-        f"URL={'đã có' if bool(TURSO_DATABASE_URL) else 'đang thiếu'} · "
-        f"Auth Token={'đã có' if bool(TURSO_AUTH_TOKEN) else 'đang thiếu'}"
+        "Backend hiện tại: " + {"neon": "Neon PostgreSQL", "turso": "Turso", "sqlite": "SQLite cục bộ"}.get(DB_BACKEND, DB_BACKEND)
     )
     st.code(f"{type(e).__name__}: {e}")
     if st.button("Thử kết nối lại", key="retry_database_connection"):
@@ -3870,7 +4087,7 @@ PAGE_GUIDES = {
     "🧪 What-if Simulator": ("Các giả định thay đổi thu nhập, chi tiêu và khoản trả nợ.", "Mô phỏng dòng tiền còn lại theo các kịch bản, không thay đổi dữ liệu thật."),
     "🔥 Financial Habits": ("Thói quen tài chính và ngày bạn hoàn thành.", "Chuỗi ngày, tỷ lệ hoàn thành tuần và tiến độ xây dựng thói quen."),
     "🤖 Phân tích tình hình tài chính": ("Hồ sơ, thu nhập, chi tiêu, ngân sách, nợ, tiết kiệm và thông tin gia đình.", "Tỷ lệ chi tiêu, thặng dư ước tính, quỹ dự phòng và gợi ý hành động theo quy tắc."),
-    "💬 Trợ lý tài chính": ("Câu hỏi của bạn về thu nhập, chi tiêu, ngân sách, tiết kiệm, nợ hoặc nghĩa vụ gia đình.", "Phân tích theo quy tắc có sẵn từ dữ liệu của hồ sơ đang mở; không cần API key và không gửi dữ liệu ra dịch vụ AI bên ngoài."),
+    "💬 Trợ lý tài chính": ("Câu hỏi của bạn về thu nhập, chi tiêu, ngân sách, tiết kiệm, nợ hoặc nghĩa vụ gia đình.", "Gemini AI phân tích dữ liệu tài chính của hồ sơ đang mở khi đã cấu hình GOOGLE_API_KEY; nếu chưa cấu hình, ứng dụng thông báo để bạn biết."),
     "⏱️ Rate Calculator": ("Thu nhập mong muốn, số giờ làm việc, chi phí và ngày làm việc.", "Giá dịch vụ gợi ý theo giờ, ngày và dự án."),
     "🧾 Thuế TNCN Freelancer": ("Doanh thu, khoản giảm trừ và các giả định cần thiết.", "Số thuế ước tính và thu nhập còn lại theo dữ liệu nhập."),
     "🫙 Chia dòng tiền": ("Số tiền nhận được và tỷ lệ hoặc số tiền muốn phân bổ.", "Số tiền dành cho từng quỹ cá nhân."),
@@ -3905,7 +4122,7 @@ if page == "📘 Giới thiệu & Hướng dẫn":
         ["Ngân sách", "Số tiền tối đa bạn dự định chi trong tháng cho từng danh mục."],
         ["Mục tiêu tiết kiệm cá nhân", "Tên mục tiêu, số tiền cần có, số tiền đã dành dụm và thời hạn mong muốn."],
         ["Công việc cá nhân", "Thông tin khách hàng, dự án, giá trị công việc và số tiền đã nhận nếu bạn làm Freelancer."],
-        ["Chatbox trợ lý tài chính", "Câu hỏi của bạn; app đối chiếu với dữ liệu hồ sơ bằng các quy tắc lập trình sẵn và không gửi dữ liệu ra dịch vụ AI bên ngoài."],
+        ["Chatbox trợ lý tài chính", "Câu hỏi được Gemini AI phân tích dựa trên dữ liệu tài chính cần thiết của hồ sơ đang mở khi đã cấu hình GOOGLE_API_KEY."],
     ]
     st.table(pd.DataFrame(input_sections, columns=["Phân mục", "Thông tin người dùng tự nhập"]))
 
@@ -3915,7 +4132,7 @@ if page == "📘 Giới thiệu & Hướng dẫn":
         ["Theo dõi ngân sách", "So sánh ngân sách bạn đặt ra với số tiền đã chi thực tế ở từng danh mục."],
         ["Phân tích cá nhân", "Tính tỷ lệ chi tiêu, thặng dư ước tính, quỹ dự phòng và chỉ ra danh mục chi lớn."],
         ["Gợi ý hành động", "Đưa ra gợi ý dựa trên thu nhập, chi tiêu, khoản nợ, tình trạng gia đình, số người phụ thuộc, quỹ dự phòng và mục tiêu."],
-        ["Chatbox trợ lý tài chính", "Giải thích số liệu và trả lời các câu hỏi phổ biến bằng tiếng Việt dựa trên công thức và quy tắc tích hợp trong app."],
+        ["Chatbox trợ lý tài chính", "Trả lời linh hoạt bằng Gemini AI dựa trên dữ liệu tài chính của hồ sơ đang mở."],
     ]
     st.table(pd.DataFrame(result_sections, columns=["Kết quả", "Cách hệ thống sử dụng dữ liệu"]))
 
@@ -3926,7 +4143,7 @@ if page == "📘 Giới thiệu & Hướng dẫn":
         ("Bước 3 – Ghi chép mỗi ngày", "Thêm khoản thu nhập và chi tiêu ngay khi phát sinh."),
         ("Bước 4 – Lập kế hoạch", "Đặt ngân sách tháng và mục tiêu tiết kiệm."),
         ("Bước 5 – Xem kết quả", "Mở Tổng quan hoặc Phân tích tài chính để xem báo cáo được tính từ dữ liệu đã nhập."),
-        ("Bước 6 – Hỏi trợ lý tài chính", "Mở Chatbox trợ lý tài chính và đặt câu hỏi về số liệu đã khai báo; dữ liệu được xử lý trong ứng dụng, không cần API key."),
+        ("Bước 6 – Hỏi trợ lý tài chính", "Mở Chatbox trợ lý tài chính và đặt câu hỏi; thêm GOOGLE_API_KEY trong Streamlit Secrets để sử dụng Gemini AI."),
     ]
     for title, detail in steps:
         with st.container(border=True):
@@ -3935,7 +4152,7 @@ if page == "📘 Giới thiệu & Hướng dẫn":
 
     st.markdown("### 5. Dữ liệu cá nhân được tách như thế nào?")
     st.info("Ví dụ: hồ sơ A chỉ nhìn thấy giao dịch, ngân sách và mục tiêu do A nhập. Hồ sơ B chỉ nhìn thấy dữ liệu do B nhập. Khi mở hồ sơ, hệ thống lấy user_id tương ứng để lọc dữ liệu trước khi hiển thị hoặc tính toán.")
-    st.caption("Luồng xử lý: Người dùng nhập dữ liệu → Streamlit nhận dữ liệu → Python tính toán theo user_id → Turso lưu trữ → FINLIFE hiển thị kết quả riêng cho hồ sơ đó.")
+    st.caption("Luồng xử lý: Người dùng nhập dữ liệu → Streamlit nhận dữ liệu → Python tính toán theo user_id → cơ sở dữ liệu lưu trữ → FINLIFE hiển thị kết quả riêng cho hồ sơ đó.")
 
     st.markdown("### 6. Công nghệ sử dụng")
     tech = [
@@ -3944,10 +4161,11 @@ if page == "📘 Giới thiệu & Hướng dẫn":
         ["Pandas", "Tổng hợp thu nhập, chi tiêu và ngân sách."],
         ["Plotly", "Trực quan hóa kết quả bằng biểu đồ."],
         [
-            "Turso Cloud" if USE_TURSO else "SQLite cục bộ",
-            "Lưu trữ trực tuyến dữ liệu riêng của từng hồ sơ cá nhân."
+            "Neon PostgreSQL" if USE_NEON else ("Turso Cloud" if USE_TURSO else "SQLite cục bộ"),
+            "Lưu dữ liệu trên PostgreSQL độc lập với môi trường Streamlit."
+            if USE_NEON else ("Lưu trữ trực tuyến dữ liệu riêng của từng hồ sơ cá nhân."
             if USE_TURSO else
-            "Lưu dữ liệu trong tệp SQLite của môi trường đang chạy; độ bền dữ liệu phụ thuộc nền tảng triển khai.",
+            "Lưu dữ liệu trong tệp SQLite của môi trường đang chạy; Streamlit Community Cloud không bảo đảm file cục bộ tồn tại lâu dài."),
         ],
         ["Bộ quy tắc Python", "Phân loại câu hỏi phổ biến và tạo phản hồi dựa trên dữ liệu tài chính của hồ sơ đang mở; không cần API key."],
         ["Mã hồ sơ", "Mã truy cập ngẫu nhiên; cơ sở dữ liệu chỉ lưu khóa tra cứu đã băm."],
@@ -3956,12 +4174,13 @@ if page == "📘 Giới thiệu & Hướng dẫn":
 
     st.markdown("### 7. Đoạn giới thiệu để trình bày với giảng viên")
     storage_description = (
-        "Dữ liệu được lưu trong Turso Cloud và phân tách theo từng hồ sơ."
+        "Dữ liệu được lưu trong Neon PostgreSQL và phân tách theo từng hồ sơ."
+        if USE_NEON else ("Dữ liệu được lưu trong Turso Cloud và phân tách theo từng hồ sơ."
         if USE_TURSO else
-        "Dữ liệu hiện được lưu trong SQLite cục bộ của môi trường đang chạy; hãy cấu hình Turso Cloud nếu cần lưu bền vững trên Streamlit Community Cloud."
+        "Dữ liệu hiện được lưu trong SQLite cục bộ; Streamlit Community Cloud không bảo đảm lưu trữ bền vững cho file cục bộ. Hãy cấu hình DATABASE_URL để dùng Neon PostgreSQL." )
     )
     st.info("FINLIFE là ứng dụng quản lý tài chính cá nhân được xây dựng bằng Python và Streamlit. Mỗi người tạo hồ sơ riêng bằng mã truy cập và tự nhập hồ sơ, thu nhập, chi tiêu, ngân sách và mục tiêu tiết kiệm. Dựa trên dữ liệu của hồ sơ đang mở, hệ thống tự động tổng hợp thu – chi, so sánh ngân sách với chi tiêu thực tế, tính số tiền còn lại và đưa ra nhận xét tài chính. " + storage_description + " Mỗi hồ sơ chỉ xem được dữ liệu của chính mình.")
-    st.caption("Cả mục Phân tích tài chính và Chatbox trợ lý tài chính đều xử lý dữ liệu bằng công thức/quy tắc Python tích hợp sẵn. Chatbox không phải mô hình AI tạo sinh, không cần API key và không gửi dữ liệu ra dịch vụ bên ngoài.")
+    st.caption("Mục Phân tích tài chính sử dụng công thức Python. Chatbox có thể sử dụng Gemini AI khi cấu hình GOOGLE_API_KEY; dữ liệu tài chính cần thiết của hồ sơ đang mở sẽ được gửi đến Google để tạo câu trả lời.")
 
 # =========================================================
 # PERSONAL FINANCIAL PLAN + EMERGENCY FUND/NET WORTH + RECURRING ITEMS
@@ -5059,14 +5278,24 @@ elif page == "🤖 Phân tích tình hình tài chính":
 
 elif page == "💬 Trợ lý tài chính":
     heading(
-        "Chatbox trợ lý tài chính",
-        "Đặt câu hỏi về tài chính cá nhân. Trợ lý đối chiếu dữ liệu hồ sơ, thu – chi, ngân sách, mục tiêu và nghĩa vụ gia đình bằng các quy tắc được tích hợp sẵn."
+        "Chatbox trợ lý tài chính AI",
+        "Trò chuyện với Gemini để phân tích thu nhập, chi tiêu, ngân sách, tiết kiệm, nợ và mục tiêu tài chính của hồ sơ hiện tại."
     )
-    st.info(
-        "Chatbox hoạt động ngay mà không cần bất kỳ API key nào, không phát sinh phí API và không gửi dữ liệu đến dịch vụ AI bên ngoài. "
-        "Đây là trợ lý theo quy tắc, không phải mô hình AI tạo sinh; trợ lý chỉ trả lời các nhóm câu hỏi đã được lập trình."
-    )
-    st.caption("Lịch sử trò chuyện được lưu riêng theo hồ sơ đang mở trên cơ sở dữ liệu FINANCELIFE. Bạn có thể xóa lịch sử bất cứ lúc nào.")
+    if get_api_key() and genai is not None:
+        st.success(f"Gemini AI đang được bật • Model: {GEMINI_MODEL}")
+        st.caption(
+            "Dữ liệu tài chính cần thiết của hồ sơ đang mở sẽ được gửi đến Google Gemini để tạo câu trả lời. "
+            "Email, mật khẩu, mã truy cập hồ sơ và thông tin xác thực không được đưa vào ngữ cảnh gửi đi."
+        )
+    elif not get_api_key():
+        st.warning(
+            "Chưa cấu hình GOOGLE_API_KEY. Hãy thêm GOOGLE_API_KEY trong Streamlit Cloud → App settings → Secrets "
+            "để bật Gemini AI. Trong lúc chưa cấu hình, chatbot sẽ dùng trợ lý quy tắc nội bộ."
+        )
+    else:
+        st.error("Chưa cài thư viện google-genai. Hãy kiểm tra requirements.txt và chờ Streamlit triển khai lại.")
+
+    st.caption("Lịch sử trò chuyện được lưu riêng theo hồ sơ đang mở. Bạn có thể xóa lịch sử bất cứ lúc nào.")
 
     try:
         chat_history = load_ai_chat_history(limit=50)
@@ -5077,9 +5306,9 @@ elif page == "💬 Trợ lý tài chính":
         else:
             with st.chat_message("assistant"):
                 st.markdown(
-                    "Xin chào! Mình là trợ lý tài chính của FINLIFE. "
-                    "Bạn có thể hỏi về tổng quan tài chính, thu nhập, chi tiêu, ngân sách, tiết kiệm, nợ, quỹ dự phòng hoặc các khoản hỗ trợ gia đình.\n\n"
-                    "Ví dụ: **Tháng này tôi chi nhiều nhất vào khoản nào?**"
+                    "Xin chào! Mình là **FINLIFE Gemini AI**. Mình có thể giúp bạn phân tích thu nhập, "
+                    "chi tiêu, ngân sách, tiết kiệm, khoản nợ và mục tiêu tài chính dựa trên dữ liệu hồ sơ đang mở.\n\n"
+                    "Ví dụ: **Dựa trên dữ liệu tháng này, tôi nên điều chỉnh khoản chi nào?**"
                 )
 
         prompt = st.chat_input("Nhập câu hỏi tài chính của bạn...")
@@ -5087,18 +5316,27 @@ elif page == "💬 Trợ lý tài chính":
             prompt = prompt.strip()
             if not prompt:
                 st.warning("Bạn hãy nhập câu hỏi trước khi gửi.")
-            elif len(prompt) > 1500:
-                st.warning("Câu hỏi hơi dài. Vui lòng rút gọn dưới 1.500 ký tự.")
+            elif len(prompt) > 2500:
+                st.warning("Câu hỏi hơi dài. Vui lòng rút gọn dưới 2.500 ký tự.")
             else:
                 try:
                     profile = active_profile or {}
+                    # db_select applies the active profile's ownership filter.
                     transactions = db_select("transactions", order=("transaction_date", True), limit=1000)
                     current_month = date.today().strftime("%Y-%m")
                     budgets = db_select("budgets", filters=[("eq", ("budget_month", current_month))], limit=200)
                     goals = db_select("goals", order=("created_at", True), limit=50)
-                    answer = generate_local_financial_reply(
-                        prompt, profile, transactions, budgets, goals
-                    )
+
+                    if get_api_key() and genai is not None:
+                        with st.spinner("FINLIFE Gemini AI đang phân tích dữ liệu của bạn..."):
+                            answer = generate_gemini_financial_reply(
+                                prompt, profile, transactions, budgets, goals, history=chat_history
+                            )
+                    else:
+                        answer = generate_local_financial_reply(
+                            prompt, profile, transactions, budgets, goals
+                        )
+
                     save_ai_chat_message("user", prompt)
                     save_ai_chat_message("assistant", answer)
                     st.rerun()
@@ -5116,7 +5354,7 @@ elif page == "💬 Trợ lý tài chính":
                 except Exception as exc:
                     notify_error("Không xóa được lịch sử chat", exc)
         with right_chat:
-            st.caption("Gợi ý câu hỏi: tổng quan tài chính • danh mục chi tiêu • ngân sách • tiết kiệm • nợ • quỹ dự phòng • hỗ trợ gia đình.")
+            st.caption("Gợi ý: phân tích chi tiêu • lập ngân sách • kế hoạch tiết kiệm • quản lý nợ • quỹ dự phòng.")
     except Exception as exc:
         notify_error("Không tải được chatbox trợ lý tài chính", exc)
 
