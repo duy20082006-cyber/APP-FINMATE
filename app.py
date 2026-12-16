@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 FINLIFE
-Streamlit + Turso Cloud + Personal Profile Code + Rule-based Finance Chatbox + Cloudinary Images
+Streamlit + Neon PostgreSQL + Personal Profile Code + Gemini AI + Performance Optimizations
 Run: streamlit run app.py
 """
 
@@ -169,6 +169,7 @@ def _fl_plotly_chart(figure_or_data, *args, **kwargs):
                 tickfont=dict(color="#BFD1EA"),
                 title_font=dict(color="#DCEAFF")
             )
+        kwargs.setdefault("config", {"displayModeBar": False, "responsive": True, "scrollZoom": False})
         return _FL_ORIGINAL_PLOTLY_CHART(fig, *args, **kwargs)
     except Exception:
         return _FL_ORIGINAL_PLOTLY_CHART(figure_or_data, *args, **kwargs)
@@ -2338,24 +2339,40 @@ LOCAL_DB_PATH = os.path.abspath(
 )
 
 
+@st.cache_resource(show_spinner=False)
+def _get_neon_pool(database_url):
+    """Create one reusable, thread-safe PostgreSQL connection pool per Neon URL."""
+    try:
+        from psycopg.rows import dict_row
+        from psycopg_pool import ConnectionPool
+    except ImportError as exc:
+        raise RuntimeError(
+            "Thiếu psycopg hoặc psycopg-pool. Hãy kiểm tra requirements.txt và triển khai lại."
+        ) from exc
+    return ConnectionPool(
+        conninfo=database_url,
+        min_size=1,
+        max_size=8,
+        timeout=10,
+        kwargs={
+            "row_factory": dict_row,
+            "connect_timeout": 8,
+            "options": "-c search_path=public",
+        },
+        open=True,
+    )
+
+
 def db_connection():
-    """Use durable Neon PostgreSQL first, then Turso, then local SQLite fallback."""
+    """Use pooled Neon connections; retain Turso and local SQLite compatibility."""
     if USE_NEON:
         try:
-            import psycopg
-            from psycopg.rows import dict_row
-        except ImportError as exc:
-            raise RuntimeError(
-                "Chưa cài psycopg. Hãy kiểm tra requirements.txt và triển khai lại ứng dụng."
-            ) from exc
-        try:
-            # Use Neon pooled URL (-pooler) for normal Streamlit request traffic.
-            return psycopg.connect(DATABASE_URL, row_factory=dict_row, connect_timeout=15)
+            pool = _get_neon_pool(DATABASE_URL)
+            return pool.getconn(timeout=10)
         except Exception as exc:
             raise RuntimeError(
-                "Không kết nối được Neon PostgreSQL. Hãy kiểm tra DATABASE_URL trong "
-                "Streamlit Secrets và trạng thái project Neon. Ứng dụng không tự chuyển "
-                "sang SQLite để tránh tạo kho dữ liệu rỗng ngoài ý muốn."
+                "Không lấy được kết nối từ Neon. Hãy kiểm tra DATABASE_URL, trạng thái Neon "
+                "và giới hạn kết nối. Chi tiết: " + str(exc)[:240]
             ) from exc
 
     if USE_TURSO:
@@ -2373,8 +2390,6 @@ def db_connection():
                 "và quyền truy cập database. Ứng dụng không tự chuyển sang SQLite."
             ) from exc
 
-    # Local SQLite remains available for development/testing only. Streamlit Community
-    # Cloud does not guarantee persistence of files in the app container.
     db_dir = os.path.dirname(LOCAL_DB_PATH)
     if db_dir:
         os.makedirs(db_dir, exist_ok=True)
@@ -2382,7 +2397,25 @@ def db_connection():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA synchronous = NORMAL")
     return conn
+
+
+def db_release(conn):
+    """Return Neon connections to the shared pool; close non-pooled connections."""
+    if conn is None:
+        return
+    if USE_NEON:
+        try:
+            _get_neon_pool(DATABASE_URL).putconn(conn)
+            return
+        except Exception:
+            pass
+    try:
+        conn.close()
+    except Exception:
+        pass
 
 
 def _adapt_schema_sql(query):
@@ -2459,10 +2492,7 @@ def db_execute(query, params=None, fetch="none"):
             pass
         raise
     finally:
-        try:
-            conn.close()
-        except Exception:
-            pass
+        db_release(conn)
 
 
 def db_select(table, columns="*", filters=None, order=None, limit=500):
@@ -3408,11 +3438,23 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_a
 
 
 def initialize_database_schema():
-    """Create FINLIFE tables in Neon PostgreSQL, Turso, or local SQLite."""
+    """Create FINLIFE tables in the active backend, explicitly using PostgreSQL public schema."""
     conn = db_connection()
     try:
         if DB_BACKEND == "sqlite":
             conn.execute("PRAGMA journal_mode = WAL")
+        elif DB_BACKEND == "neon":
+            # Neon roles may have a different default search_path. Pin all FINLIFE
+            # tables to public so CREATE TABLE and later SELECT use the same schema.
+            conn.execute("CREATE SCHEMA IF NOT EXISTS public")
+            conn.execute("SET search_path TO public")
+            conn.execute(_adapt_schema_sql("""CREATE TABLE IF NOT EXISTS public.users (
+                id TEXT PRIMARY KEY DEFAULT (replace(gen_random_uuid()::text, '-', '')),
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                display_name TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )"""))
         for statement in SQLITE_SCHEMA_SQL.split(";"):
             statement = statement.strip()
             if statement:
@@ -3426,10 +3468,7 @@ def initialize_database_schema():
             pass
         raise
     finally:
-        try:
-            conn.close()
-        except Exception:
-            pass
+        db_release(conn)
 
 
 def migrate_local_sqlite_to_neon_once():
@@ -3499,7 +3538,7 @@ def migrate_local_sqlite_to_neon_once():
         raise
     finally:
         source.close()
-        target.close()
+        db_release(target)
 
 
 def ensure_profile_family_columns():
@@ -3548,19 +3587,21 @@ def ensure_budgets_table():
     db_execute("SELECT id, user_id, budget_month, category, planned_amount FROM budgets LIMIT 0", fetch="all")
 
 
-def ensure_database_schema_once():
-    """Create and verify tables for the currently configured database backend.
-
-    Do not cache this function without a backend-specific cache key: Streamlit Secrets
-    can change the active backend from SQLite to Neon, and a stale cached success
-    would otherwise skip CREATE TABLE statements on the new, empty Neon database.
-    CREATE TABLE IF NOT EXISTS makes repeated initialization safe.
-    """
+@st.cache_resource(show_spinner=False)
+def _ensure_schema_cached(backend_key, database_key):
+    """Initialize schema once per configured backend/database, not on every rerun."""
     initialize_database_schema()
     migrate_local_sqlite_to_neon_once()
     ensure_budgets_table()
     ensure_profile_family_columns()
     return True
+
+
+def ensure_database_schema_once():
+    # Including backend and database identity prevents a cached SQLite success from
+    # being reused after switching to Neon (or to another Neon project).
+    database_key = DATABASE_URL or TURSO_DATABASE_URL or LOCAL_DB_PATH
+    return _ensure_schema_cached(DB_BACKEND, database_key)
 
 # =========================================================
 # PERSONAL PROFILE ACCESS (NO REGULAR EMAIL/PASSWORD LOGIN)
@@ -5333,7 +5374,7 @@ elif page == "💬 Trợ lý tài chính":
                 try:
                     profile = active_profile or {}
                     # db_select applies the active profile's ownership filter.
-                    transactions = db_select("transactions", order=("transaction_date", True), limit=1000)
+                    transactions = db_select("transactions", order=("transaction_date", True), limit=300)
                     current_month = date.today().strftime("%Y-%m")
                     budgets = db_select("budgets", filters=[("eq", ("budget_month", current_month))], limit=200)
                     goals = db_select("goals", order=("created_at", True), limit=50)
@@ -7242,6 +7283,58 @@ html body #root [data-testid="stVerticalBlockBorderWrapper"] > div {
 }
 @media (prefers-reduced-motion:reduce) {
   html body::before,html body::after {animation:none !important;}
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# FINLIFE 3.3 PERFORMANCE MODE
+# Preserve the Aurora color palette while removing expensive stacked animations,
+# backdrop filters and large transition effects that can make Streamlit feel laggy.
+# =========================================================
+st.markdown(r"""
+<style>
+/* Static deep-navy / aurora canvas: no continuously repainting background layers. */
+html, body, #root, .stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"] {
+  background-color:#071326 !important;
+  background-image:
+    radial-gradient(ellipse at 15% 0%, rgba(22,126,255,.18), transparent 42%),
+    radial-gradient(ellipse at 88% 12%, rgba(0,190,190,.12), transparent 38%),
+    linear-gradient(135deg,#071326 0%,#0a1b35 52%,#08172c 100%) !important;
+  background-attachment:fixed !important;
+}
+/* Disable all decorative motion (including older duplicated CSS layers). */
+html body::before, html body::after,
+#root::before, #root::after,
+.stApp::before, .stApp::after,
+[data-testid="stAppViewContainer"]::before,
+[data-testid="stAppViewContainer"]::after {
+  animation:none !important;
+  transition:none !important;
+  filter:none !important;
+  will-change:auto !important;
+  opacity:.18 !important;
+}
+html body *, html body *::before, html body *::after {
+  scroll-behavior:auto !important;
+}
+/* Backdrop blur forces costly repaints; use solid translucent surfaces instead. */
+[data-testid="stForm"], [data-testid="stExpander"],
+[data-testid="stMetric"], [data-testid="stVerticalBlockBorderWrapper"] > div,
+.profile-intro-card, .profile-info-note, .neon-card {
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+/* Keep hover feedback subtle and inexpensive. */
+.stButton > button, [data-testid="stDownloadButton"] button {
+  transition:background-color .12s ease, border-color .12s ease !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stApp, .stApp * { animation-duration:0s !important; }
 }
 </style>
 """, unsafe_allow_html=True)
