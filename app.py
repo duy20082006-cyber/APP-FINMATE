@@ -7458,372 +7458,131 @@ body::before, body::after { content:none !important; display:none !important; }
 """, unsafe_allow_html=True)
 
 
-# =========================================================
-# FINLIFE 3.2 — VISIBLE FULL-PAGE AURORA (FINAL OVERRIDE)
-# Uses BODY-level fixed layers so Streamlit containers cannot cover them.
-# Decorative layers remain behind the app and never intercept interaction.
-# =========================================================
-st.markdown(r"""
-<style>
-html, body {
-  min-height:100% !important;
-  background:#071326 !important;
-}
-html body {
-  position:relative !important;
-  isolation:isolate !important;
-  overflow-x:hidden !important;
-  background:
-    radial-gradient(ellipse at 50% 0%, rgba(21,62,111,.42), transparent 58%),
-    linear-gradient(135deg,#071326 0%,#0a1b35 48%,#08172c 100%) !important;
-}
-/* Make Streamlit's page shells transparent; content cards retain their own fills. */
-html body #root {
-  position:relative !important;
-  z-index:1 !important;
-  min-height:100vh !important;
-  background:transparent !important;
-}
-html body #root > .stApp,
-html body #root .stApp,
-html body #root [data-testid="stAppViewContainer"],
-html body #root [data-testid="stMain"],
-html body #root [data-testid="stMainBlockContainer"],
-html body #root [data-testid="stAppViewContainer"] > .main,
-html body #root .block-container {
-  background:transparent !important;
-}
-/* Layer 1: broad, unmistakable aurora ribbons. */
-html body::before {
-  content:"" !important;
-  position:fixed !important;
-  inset:-32vh -24vw !important;
-  z-index:0 !important;
-  display:block !important;
-  pointer-events:none !important;
-  opacity:.88 !important;
-  background:
-    radial-gradient(ellipse 38% 26% at 14% 28%,rgba(22,126,255,.48),transparent 74%),
-    radial-gradient(ellipse 34% 30% at 78% 20%,rgba(0,225,211,.38),transparent 73%),
-    radial-gradient(ellipse 42% 30% at 68% 78%,rgba(111,72,255,.34),transparent 74%),
-    radial-gradient(ellipse 36% 28% at 22% 82%,rgba(0,184,210,.30),transparent 72%),
-    linear-gradient(118deg,transparent 20%,rgba(34,139,255,.13) 38%,rgba(0,232,219,.16) 48%,rgba(144,92,255,.14) 58%,transparent 76%);
-  background-size:150% 150%,160% 160%,155% 155%,165% 165%,240% 240%;
-  background-position:0% 10%,100% 0%,75% 100%,0% 80%,-120% 0%;
-  filter:blur(42px) saturate(1.55);
-  transform:translate3d(0,0,0);
-  animation:finlife32Aurora 17s ease-in-out infinite alternate !important;
-  will-change:transform,background-position,filter;
-}
-/* Layer 2: visible moving stars, fine fintech grid and a traveling light beam. */
-html body::after {
-  content:"" !important;
-  position:fixed !important;
-  inset:0 !important;
-  z-index:0 !important;
-  display:block !important;
-  pointer-events:none !important;
-  opacity:.68 !important;
-  background-image:
-    radial-gradient(circle,rgba(125,235,255,.98) 0 1.7px,transparent 3.6px),
-    radial-gradient(circle,rgba(255,218,145,.95) 0 1.5px,transparent 3.4px),
-    radial-gradient(circle,rgba(186,164,255,.92) 0 1.6px,transparent 3.5px),
-    repeating-linear-gradient(125deg,transparent 0 82px,rgba(117,190,255,.065) 83px 84px),
-    linear-gradient(108deg,transparent 0%,transparent 35%,rgba(75,220,255,.20) 47%,rgba(169,125,255,.17) 53%,transparent 67%,transparent 100%);
-  background-size:220px 205px,290px 265px,370px 340px,auto,260% 100%;
-  background-position:0 0,90px 55px,210px 125px,center,-150% 0;
-  animation:finlife32Stars 25s linear infinite,finlife32Beam 12s ease-in-out infinite !important;
-  will-change:background-position,opacity;
-}
-@keyframes finlife32Aurora {
-  0% {transform:translate3d(-3%,1%,0) scale(1);background-position:0% 10%,100% 0%,75% 100%,0% 80%,-120% 0%;filter:blur(42px) hue-rotate(0deg) saturate(1.5);}
-  50% {transform:translate3d(2%,-2%,0) scale(1.08);background-position:38% 55%,62% 35%,88% 52%,34% 25%,30% 50%;filter:blur(48px) hue-rotate(22deg) saturate(1.9);}
-  100% {transform:translate3d(-1%,2%,0) scale(1.04);background-position:72% 5%,28% 75%,15% 25%,82% 15%,140% 100%;filter:blur(44px) hue-rotate(-14deg) saturate(1.7);}
-}
-@keyframes finlife32Stars {
-  from {background-position:0 0,90px 55px,210px 125px,center,-150% 0;}
-  to {background-position:230px -190px,-170px 230px,350px -210px,center,150% 0;}
-}
-@keyframes finlife32Beam {
-  0%,12% {opacity:.42;}
-  55% {opacity:.78;}
-  100% {opacity:.48;}
-}
-/* Explicit stacking: every app element stays above the decorative canvas. */
-html body #root > .stApp,
-html body #root [data-testid="stAppViewContainer"],
-html body #root [data-testid="stMain"],
-html body #root [data-testid="stHeader"],
-html body #root [data-testid="stToolbar"],
-html body #root [data-testid="stSidebar"] {
-  position:relative !important;
-  z-index:1 !important;
-}
-/* Preserve contrast on cards and form surfaces. */
-html body #root .profile-intro-card,
-html body #root .profile-info-note,
-html body #root [data-testid="stForm"],
-html body #root [data-testid="stExpander"],
-html body #root [data-testid="stMetric"],
-html body #root [data-testid="stVerticalBlockBorderWrapper"] > div {
-  backdrop-filter:blur(10px) saturate(1.08);
-}
-@media (max-width:760px) {
-  html body::before {opacity:.72 !important;filter:blur(38px) saturate(1.45);animation-duration:22s !important;}
-  html body::after {opacity:.48 !important;animation-duration:34s,15s !important;}
-}
-@media (prefers-reduced-motion:reduce) {
-  html body::before,html body::after {animation:none !important;}
-}
-</style>
-""", unsafe_allow_html=True)
-
 
 # =========================================================
-# FINLIFE 3.3 PERFORMANCE MODE
-# Preserve the Aurora color palette while removing expensive stacked animations,
-# backdrop filters and large transition effects that can make Streamlit feel laggy.
+# FINLIFE — CLEAN GLOBAL SHELL / SCROLL REPAIR
+# Replaces the accumulated final CSS patch stack.
+# Single background canvas; Streamlit main section owns vertical scrolling.
 # =========================================================
 st.markdown(r"""
 <style>
-/* Static deep-navy / aurora canvas: no continuously repainting background layers. */
-html, body, #root, .stApp,
-[data-testid="stAppViewContainer"],
-[data-testid="stMain"],
-[data-testid="stMainBlockContainer"] {
-  background-color:#071326 !important;
-  background-image:
-    radial-gradient(ellipse at 15% 0%, rgba(22,126,255,.18), transparent 42%),
-    radial-gradient(ellipse at 88% 12%, rgba(0,190,190,.12), transparent 38%),
-    linear-gradient(135deg,#071326 0%,#0a1b35 52%,#08172c 100%) !important;
-  background-attachment:fixed !important;
-}
-/* Disable all decorative motion (including older duplicated CSS layers). */
-html body::before, html body::after,
-#root::before, #root::after,
-.stApp::before, .stApp::after,
-[data-testid="stAppViewContainer"]::before,
-[data-testid="stAppViewContainer"]::after {
-  animation:none !important;
-  transition:none !important;
-  filter:none !important;
-  will-change:auto !important;
-  opacity:.18 !important;
-}
-html body *, html body *::before, html body *::after {
-  scroll-behavior:auto !important;
-}
-/* Backdrop blur forces costly repaints; use solid translucent surfaces instead. */
-[data-testid="stForm"], [data-testid="stExpander"],
-[data-testid="stMetric"], [data-testid="stVerticalBlockBorderWrapper"] > div,
-.profile-intro-card, .profile-info-note, .neon-card {
-  -webkit-backdrop-filter:none !important;
-  backdrop-filter:none !important;
-}
-/* Keep hover feedback subtle and inexpensive. */
-.stButton > button, [data-testid="stDownloadButton"] button {
-  transition:background-color .12s ease, border-color .12s ease !important;
-}
-@media (prefers-reduced-motion: no-preference) {
-  .stApp, .stApp * { animation-duration:0s !important; }
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-# =========================================================
-# FINLIFE 3.3.1 DEEP PERFORMANCE MODE
-# =========================================================
-st.markdown(r"""
-<style>
-/* Keep the Aurora palette but avoid continuously repainting decorative layers. */
-[data-testid="stAppViewContainer"]::before,
-[data-testid="stAppViewContainer"]::after,
-[data-testid="stAppViewContainer"] > .main::before,
-.stApp::before, .stApp::after, body::before, body::after {
-  animation: none !important;
-  transition: none !important;
-  will-change: auto !important;
-}
-/* Remove costly blur/shadow effects on low-powered devices. */
-*, *::before, *::after { scroll-behavior: auto !important; }
-[data-testid="stVerticalBlockBorderWrapper"],
-[data-testid="stForm"], [data-testid="stExpander"] {
-  backdrop-filter: none !important;
-  -webkit-backdrop-filter: none !important;
-}
-/* Keep controls responsive without large animated transforms. */
-.stButton > button, [data-testid="stDownloadButton"] button {
-  transition: background-color .10s linear, border-color .10s linear !important;
-  transform: none !important;
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-
-# =========================================================
-# FINLIFE 3.3.2 — HOME / FULL PAGE SCROLL RESTORE
-# Final override: keep one predictable vertical scroll area.
-# =========================================================
-st.markdown(r"""
-<style>
-/* The browser viewport must remain the outer frame, not a clipped content box. */
-html, body, #root {
-  min-height: 100% !important;
-  height: auto !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  overscroll-behavior-y: auto !important;
-}
-
-/* Streamlit app shell grows with the page; never crop long home-page content. */
-html body #root,
-html body #root > div,
-html body #root .stApp,
-html body #root [data-testid="stAppViewContainer"] {
-  height: auto !important;
-  min-height: 100vh !important;
-  max-height: none !important;
-  overflow-x: clip !important;
-  overflow-y: visible !important;
-}
-
-/* Main content is not a fixed-height panel and must not create a nested scrollbar. */
-html body #root [data-testid="stMain"],
-html body #root [data-testid="stMain"] > div,
-html body #root [data-testid="stMainBlockContainer"],
-html body #root .main,
-html body #root .block-container {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow-x: clip !important;
-  overflow-y: visible !important;
-  overscroll-behavior: auto !important;
-}
-
-/* Preserve normal document flow and avoid sticky/fixed content covering the page. */
-html body #root [data-testid="stMainBlockContainer"] {
-  padding-bottom: max(3rem, env(safe-area-inset-bottom)) !important;
-  scroll-margin-top: 1rem !important;
-}
-
-/* Smooth, accessible manual scrolling; no forced snap that can hide sections. */
-html {
-  scroll-behavior: smooth !important;
-  scroll-padding-top: 1rem !important;
-}
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto !important; }
-}
-
-/* Keep data tables independently scrollable only when their own width requires it. */
-html body #root [data-testid="stDataFrame"],
-html body #root [data-testid="stTable"] {
-  max-width: 100% !important;
-}
-
-/* On small screens, preserve full content width and bottom breathing room. */
-@media (max-width: 760px) {
-  html body #root [data-testid="stMainBlockContainer"],
-  html body #root .block-container {
-    padding-left: 14px !important;
-    padding-right: 14px !important;
-    padding-bottom: max(3.5rem, env(safe-area-inset-bottom)) !important;
-  }
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-
-
-# =========================================================
-# FINLIFE — SINGLE STREAMLIT VIEWPORT / FULL-WIDTH FIX
-# Replaces accumulated conflicting scroll/background patches.
-# Streamlit's stMain is the vertical scroll owner.
-# =========================================================
-st.markdown(r"""
-<style>
-/* 1) Normalize the browser/root canvas. */
+/* Reset the page canvas and eliminate horizontal overflow. */
 html, body {
   width: 100% !important;
   min-width: 0 !important;
   min-height: 100% !important;
-  height: 100% !important;
   margin: 0 !important;
   padding: 0 !important;
   overflow-x: hidden !important;
-  overflow-y: hidden !important;
   background: #08172d !important;
 }
-#root, #root > div {
+#root {
   width: 100% !important;
-  min-width: 0 !important;
   max-width: none !important;
-  min-height: 100% !important;
+  min-width: 0 !important;
+  min-height: 100vh !important;
   margin: 0 !important;
+  padding: 0 !important;
   background: #08172d !important;
-  box-sizing: border-box !important;
+  isolation: isolate !important;
 }
-
-/* 2) The app shell fills the browser width. Do not make it a scrollbox. */
+#root > div,
 #root .stApp,
 #root [data-testid="stAppViewContainer"] {
   width: 100% !important;
-  min-width: 0 !important;
   max-width: none !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+  background: #08172d !important;
+}
+
+/* One uninterrupted canvas across the entire viewport.
+   Avoid multiple gradients on body/root/app shells, which create vertical seams. */
+#root .stApp,
+#root [data-testid="stAppViewContainer"] {
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(22,92,164,.20), transparent 43%),
+    radial-gradient(ellipse at 88% 12%, rgba(0,128,143,.13), transparent 41%),
+    linear-gradient(135deg, #08172d 0%, #0a1b34 52%, #08172d 100%) !important;
+  background-repeat: no-repeat !important;
+  background-size: 100% 100% !important;
+  background-attachment: scroll !important;
+}
+
+/* Remove only global decorative pseudo-layers that extend beyond the viewport.
+   Local hero/card pseudo-elements are deliberately not targeted. */
+html::before, html::after,
+body::before, body::after,
+#root::before, #root::after,
+#root > div::before, #root > div::after,
+#root .stApp::before, #root .stApp::after,
+#root [data-testid="stAppViewContainer"]::before,
+#root [data-testid="stAppViewContainer"]::after,
+#root [data-testid="stMain"]::before,
+#root [data-testid="stMain"]::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  transform: none !important;
+  filter: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+
+/* Streamlit shell: fixed viewport frame, but NOT the scroll container. */
+#root .stApp {
   height: 100vh !important;
   min-height: 100vh !important;
   max-height: 100vh !important;
-  margin: 0 !important;
   overflow: hidden !important;
-  background:
-    radial-gradient(ellipse at 12% 8%, rgba(22,92,164,.22), transparent 42%),
-    radial-gradient(ellipse at 88% 12%, rgba(0,128,143,.14), transparent 40%),
-    linear-gradient(135deg,#08172d 0%,#0a1b34 52%,#08172d 100%) !important;
-  box-sizing: border-box !important;
+  display: flex !important;
+  flex-direction: column !important;
+}
+#root [data-testid="stAppViewContainer"] {
+  flex: 1 1 auto !important;
+  height: 100% !important;
+  min-height: 0 !important;
+  max-height: 100% !important;
+  overflow: hidden !important;
+  display: flex !important;
+  flex-direction: row !important;
 }
 
-/* 3) IMPORTANT: Streamlit's main content region owns vertical scrolling.
-      Keeping the shell fixed while stMain scrolls avoids nested scroll traps. */
+/* THE single vertical scroll owner for every page, including login and Admin. */
 #root [data-testid="stMain"] {
+  flex: 1 1 auto !important;
   width: 100% !important;
   min-width: 0 !important;
-  max-width: none !important;
-  height: 100vh !important;
   min-height: 0 !important;
-  max-height: 100vh !important;
+  height: 100% !important;
+  max-height: 100% !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
   overscroll-behavior-y: contain !important;
   -webkit-overflow-scrolling: touch !important;
-  scrollbar-width: thin;
-  scrollbar-color: rgba(112,165,215,.58) rgba(8,23,45,.22);
+  scrollbar-width: thin !important;
+  scrollbar-color: rgba(112,165,215,.55) rgba(8,23,45,.25) !important;
   background: transparent !important;
-  box-sizing: border-box !important;
 }
 #root [data-testid="stMain"]::-webkit-scrollbar { width: 10px; }
 #root [data-testid="stMain"]::-webkit-scrollbar-track {
   background: rgba(8,23,45,.22);
 }
 #root [data-testid="stMain"]::-webkit-scrollbar-thumb {
-  background: rgba(112,165,215,.52);
+  background: rgba(112,165,215,.5);
   border: 2px solid rgba(8,23,45,.35);
   border-radius: 99px;
 }
 
-/* 4) Content wrappers must grow naturally and must not create nested scrollbars.
-      Remove the older 1440px cap that was being reintroduced by earlier CSS. */
+/* Content grows naturally; it must never become another clipped scroll box. */
 #root [data-testid="stMain"] > div,
 #root [data-testid="stMainBlockContainer"],
 #root [data-testid="stMainBlockContainer"] > div,
-#root [data-testid="stAppViewContainer"] > .main,
 #root .main,
 #root .block-container {
   width: 100% !important;
   max-width: none !important;
+  min-width: 0 !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
@@ -7835,47 +7594,19 @@ html, body {
   padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
 }
 
-/* 5) All route content (login, dashboard, features, Admin) stays in normal flow. */
-#root [data-testid="stMain"] [data-testid="stVerticalBlock"],
-#root [data-testid="stMain"] [data-testid="stHorizontalBlock"],
-#root [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"],
-#root [data-testid="stMain"] [data-testid="stForm"],
-#root [data-testid="stMain"] [data-testid="stExpander"] {
-  max-height: none !important;
-}
-
-/* 6) Remove only legacy full-screen decorative overlays that caused seams/bands.
-      Local card/hero pseudo-elements remain available. */
-html::before, html::after,
-body::before, body::after,
-#root::before, #root::after,
-#root .stApp::before, #root .stApp::after,
-#root [data-testid="stAppViewContainer"]::before,
-#root [data-testid="stAppViewContainer"]::after,
-#root [data-testid="stMain"]::before,
-#root [data-testid="stMain"]::after {
-  content: none !important;
-  display: none !important;
-  animation: none !important;
-  filter: none !important;
-  transform: none !important;
-  pointer-events: none !important;
-}
-
-/* 7) Sidebar scrolls independently only when its own navigation is longer. */
+/* Sidebar remains independently usable if its navigation is taller than the screen. */
 #root [data-testid="stSidebar"] {
-  max-height: 100vh !important;
+  flex: 0 0 auto !important;
+  max-height: 100% !important;
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
 }
 
-/* 8) Keep horizontal scrolling local to wide tables, never the page. */
+/* Prevent wide tables from expanding the page horizontally. */
 #root [data-testid="stDataFrame"],
-#root [data-testid="stTable"],
-#root .fl-table-scroll {
+#root [data-testid="stTable"] {
   max-width: 100% !important;
 }
-#root .fl-table-scroll { overflow-x: auto !important; }
 
 @media (max-width: 760px) {
   #root [data-testid="stMainBlockContainer"],
