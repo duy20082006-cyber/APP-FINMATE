@@ -2286,6 +2286,58 @@ html, body, [data-testid="stAppViewContainer"] { background:#071326 !important; 
 inject_finlife_3d_bg(mode="vivid")
 st.markdown("""
 <style>
+/* Khung kính mờ tối giống trang Admin cho khối "Bắt đầu sử dụng" */
+.st-key-access_action_card {
+    background: rgba(11, 20, 38, 0.78);
+    backdrop-filter: blur(14px);
+    -webkit-backdrop-filter: blur(14px);
+    border: 1px solid rgba(148, 163, 184, 0.25);
+    border-radius: 16px;
+    padding: 24px 28px !important;
+    margin: 12px 0 18px 0;
+    box-shadow: 0 12px 32px rgba(2, 6, 23, 0.45);
+    box-sizing: border-box;
+}
+
+/* Giữ chữ bên trong sáng và rõ trên nền 3D */
+.st-key-access_action_card h1,
+.st-key-access_action_card h2,
+.st-key-access_action_card h3,
+.st-key-access_action_card p,
+.st-key-access_action_card label {
+    color: #F1F5F9 !important;
+}
+
+/* Đưa 3 nút radio vào từng ô nhỏ gọn gàng thay vì nằm đè lên đường sáng */
+.st-key-access_action_card [role="radiogroup"] {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 10px;
+    margin-top: 6px;
+}
+
+.st-key-access_action_card [role="radiogroup"] > label {
+    background: rgba(15, 23, 42, 0.68);
+    border: 1px solid rgba(148, 163, 184, 0.28);
+    border-radius: 10px;
+    padding: 8px 14px;
+    margin: 0 !important;
+    transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.st-key-access_action_card [role="radiogroup"] > label:hover {
+    border-color: rgba(56, 189, 248, 0.65);
+    background: rgba(30, 41, 59, 0.85);
+}
+
+.st-key-access_action_card [role="radiogroup"] > label:has(input:checked) {
+    border-color: #38BDF8;
+    background: rgba(14, 116, 144, 0.30);
+}
+</style>
+""", unsafe_allow_html=True)
+st.markdown("""
+<style>
 /* Đưa cột chọn bên trái (sidebar) nổi lên trên nền 3D */
 section[data-testid="stSidebar"] {
     z-index: 999 !important;
@@ -3735,6 +3787,7 @@ def profile_access_screen():
             <div class="profile-small-note">Bạn chỉ cần tạo hồ sơ một lần. Hãy lưu mã truy cập FINLIFE cấp; lần sau chọn “Mở hồ sơ đã có” và nhập mã đó.</div>
             """,unsafe_allow_html=True)
         with right:
+           with st.container(key="access_action_card"):
             st.markdown("### Bắt đầu sử dụng")
             st.caption("Chọn một thao tác bên dưới để tiếp tục.")
             mode=st.radio(
