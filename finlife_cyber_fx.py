@@ -655,31 +655,36 @@ def _compact(raw_text: str) -> str:
 
 
 def inject_finlife_3d_bg(mode: str = "vivid") -> None:
-    glow = "0.26" if mode == "subtle" else "0.42"
+    glow = "0.32" if mode == "subtle" else "0.52"
+    dot_alpha = "0.14" if mode == "subtle" else "0.22"
     raw_css = """
-    html body .stApp {
-        background-color: #061318 !important;
+    html body div.stApp,
+    html body div[data-testid="stAppViewContainer"],
+    html body [data-testid="stAppViewContainer"] {
+        background-color: #071b22 !important;
         background-image:
-            radial-gradient(at 12% 18%, rgba(16, 185, 129, __GLOW__) 0px, transparent 50%),
-            radial-gradient(at 88% 12%, rgba(20, 184, 166, __GLOW__) 0px, transparent 48%),
-            radial-gradient(at 78% 86%, rgba(245, 158, 11, 0.18) 0px, transparent 52%),
-            radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px) !important;
-        background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px !important;
+            radial-gradient(circle at 12% 18%, rgba(16, 185, 129, __GLOW__) 0%, transparent 45%),
+            radial-gradient(circle at 88% 12%, rgba(20, 184, 166, __GLOW__) 0%, transparent 45%),
+            radial-gradient(circle at 75% 88%, rgba(245, 158, 11, 0.24) 0%, transparent 48%),
+            radial-gradient(rgba(167, 243, 208, __DOT__) 1.2px, transparent 1.2px) !important;
+        background-size: 100% 100%, 100% 100%, 100% 100%, 26px 26px !important;
         background-repeat: no-repeat, no-repeat, no-repeat, repeat !important;
         background-attachment: fixed !important;
     }
-    html body [data-testid="stAppViewContainer"],
     html body [data-testid="stAppViewContainer"] > .main,
     html body [data-testid="stMain"],
-    html body section.main {
+    html body [data-testid="stMainBlockContainer"],
+    html body [data-testid="stAppViewBlockContainer"],
+    html body section.main,
+    html body .block-container {
         background: transparent !important;
     }
     html body [data-testid="stSidebar"] {
         z-index: 999 !important;
-        background: rgba(6, 20, 24, 0.86) !important;
+        background: rgba(6, 22, 26, 0.88) !important;
         backdrop-filter: blur(12px) !important;
         -webkit-backdrop-filter: blur(12px) !important;
-        border-right: 1px solid rgba(52, 211, 153, 0.25) !important;
+        border-right: 1px solid rgba(52, 211, 153, 0.28) !important;
     }
     html body [data-testid="stSidebar"] > div:first-child {
         background: transparent !important;
@@ -689,5 +694,9 @@ def inject_finlife_3d_bg(mode: str = "vivid") -> None:
         background: transparent !important;
     }
     """
-    css = " ".join(raw_css.replace("__GLOW__", glow).split())
+    css = (
+        raw_css.replace("__GLOW__", glow)
+        .replace("__DOT__", dot_alpha)
+    )
+    css = " ".join(css.split())
     st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
