@@ -7738,391 +7738,117 @@ html body #root [data-testid="stTable"] {
 
 
 
-# =========================================================
-# FINLIFE 3.3.3 — GLOBAL DOCUMENT SCROLL POLICY
-# Applies to every route/page, including Admin and dashboards.
-# =========================================================
-st.markdown(r"""
-<style>
-/* One browser-level vertical scroll for the entire Streamlit app. */
-html {
-  height: auto !important;
-  min-height: 100% !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  scroll-behavior: smooth !important;
-  overscroll-behavior-y: auto !important;
-}
-body, #root {
-  height: auto !important;
-  min-height: 100% !important;
-  max-height: none !important;
-  overflow-x: hidden !important;
-  overflow-y: visible !important;
-}
-
-/* All Streamlit shells must expand with content on every page. */
-#root > div,
-#root .stApp,
-#root [data-testid="stAppViewContainer"],
-#root [data-testid="stApp"],
-#root [data-testid="stMain"],
-#root [data-testid="stMain"] > div,
-#root [data-testid="stMainBlockContainer"],
-#root .main,
-#root .block-container,
-#root [data-testid="stVerticalBlock"],
-#root [data-testid="stHorizontalBlock"] {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow-y: visible !important;
-  box-sizing: border-box !important;
-}
-
-/* App viewport occupies at least the screen, then grows for long content. */
-#root .stApp,
-#root [data-testid="stAppViewContainer"] {
-  min-height: 100vh !important;
-  overflow-x: clip !important;
-}
-#root [data-testid="stMain"],
-#root [data-testid="stMain"] > div,
-#root [data-testid="stMainBlockContainer"],
-#root .main,
-#root .block-container {
-  min-height: 100vh !important;
-  overflow-x: clip !important;
-  padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
-}
-
-/* Sidebar can scroll internally when its navigation exceeds screen height. */
-#root [data-testid="stSidebar"],
-#root [data-testid="stSidebar"] > div:first-child {
-  max-height: 100vh !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain !important;
-}
-
-/* Only data grids/tables may have their own horizontal scrolling. */
-#root [data-testid="stDataFrame"],
-#root [data-testid="stTable"] {
-  max-width: 100% !important;
-}
-
-/* Prevent content blocks from imposing fixed viewport heights. */
-#root [data-testid="stVerticalBlockBorderWrapper"],
-#root [data-testid="stExpander"],
-#root [data-testid="stForm"] {
-  max-height: none !important;
-}
-
-/* Avoid sticky/fixed page sections obscuring content while scrolling. */
-#root [data-testid="stMain"] [style*="position: fixed"],
-#root [data-testid="stMain"] [style*="position:fixed"] {
-  max-height: none;
-}
-
-/* Respect reduced-motion preference. */
-@media (prefers-reduced-motion: reduce) {
-  html { scroll-behavior: auto !important; }
-}
-@media (max-width: 760px) {
-  #root [data-testid="stMainBlockContainer"],
-  #root .block-container {
-    padding-left: 14px !important;
-    padding-right: 14px !important;
-    padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
-  }
-}
-</style>
-""", unsafe_allow_html=True)
-
-
 
 # =========================================================
-# FINLIFE 3.3.4 — UNIFORM FULL-WIDTH BACKGROUND FIX
-# Final global override for login, home, every page and Admin.
-# Remove stacked oversized pseudo-elements that cause a right-side band.
+# FINLIFE — SINGLE STREAMLIT VIEWPORT / FULL-WIDTH FIX
+# Replaces accumulated conflicting scroll/background patches.
+# Streamlit's stMain is the vertical scroll owner.
 # =========================================================
 st.markdown(r"""
 <style>
-/* Make the document and Streamlit root use the full browser width. */
-html, body, #root,
-#root > div, #root .stApp,
-#root [data-testid="stAppViewContainer"],
-#root [data-testid="stMain"] {
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-  margin-left: 0 !important;
-  margin-right: 0 !important;
-  box-sizing: border-box !important;
-}
+/* 1) Normalize the browser/root canvas. */
 html, body {
+  width: 100% !important;
+  min-width: 0 !important;
   min-height: 100% !important;
-  height: auto !important;
+  height: 100% !important;
+  margin: 0 !important;
+  padding: 0 !important;
   overflow-x: hidden !important;
-  overflow-y: auto !important;
+  overflow-y: hidden !important;
   background: #08172d !important;
 }
-/* One consistent background across the whole app, no iframe-like color seam. */
-html body,
-html body #root,
-html body #root > div,
-html body #root .stApp,
-html body #root [data-testid="stAppViewContainer"],
-html body #root [data-testid="stMain"],
-html body #root [data-testid="stMain"] > div {
-  background-color: #08172d !important;
-  background-image:
-    radial-gradient(ellipse at 12% 8%, rgba(22, 92, 164, .24), transparent 42%),
-    radial-gradient(ellipse at 88% 12%, rgba(0, 128, 143, .16), transparent 40%),
-    linear-gradient(135deg, #08172d 0%, #0a1b34 52%, #08172d 100%) !important;
-  background-repeat: no-repeat !important;
-  background-size: cover !important;
-  background-attachment: fixed !important;
-}
-/* Disable every old decorative pseudo-layer: several generations were stacked. */
-html body::before, html body::after,
-html body #root::before, html body #root::after,
-html body #root .stApp::before, html body #root .stApp::after,
-html body #root [data-testid="stAppViewContainer"]::before,
-html body #root [data-testid="stAppViewContainer"]::after {
-  content: none !important;
-  display: none !important;
-  animation: none !important;
-  filter: none !important;
-  transform: none !important;
-  box-shadow: none !important;
-  pointer-events: none !important;
-}
-/* Keep all page content above the single background and allow full-page scrolling. */
-html body #root .stApp,
-html body #root [data-testid="stAppViewContainer"],
-html body #root [data-testid="stMain"],
-html body #root [data-testid="stMain"] > div,
-html body #root [data-testid="stMainBlockContainer"],
-html body #root .block-container {
-  height: auto !important;
-  min-height: 100vh !important;
-  max-height: none !important;
-  overflow-x: clip !important;
-  overflow-y: visible !important;
-  position: relative !important;
-  z-index: 1 !important;
-}
-/* Remove old centered max-width limit responsible for mismatched page backgrounds. */
-html body #root [data-testid="stMainBlockContainer"],
-html body #root .stApp [data-testid="stMainBlockContainer"],
-html body #root .block-container {
+#root, #root > div {
   width: 100% !important;
+  min-width: 0 !important;
   max-width: none !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-  box-sizing: border-box !important;
-}
-/* Preserve table horizontal scroll, not whole-page horizontal overflow. */
-html body #root [data-testid="stDataFrame"],
-html body #root [data-testid="stTable"] {
-  max-width: 100% !important;
-}
-/* Sidebar remains above the background and scrolls if its menu is long. */
-html body #root [data-testid="stSidebar"] {
-  position: relative !important;
-  z-index: 2 !important;
-  max-height: 100vh !important;
-  overflow-y: auto !important;
-}
-@media (max-width: 760px) {
-  html body #root [data-testid="stMainBlockContainer"],
-  html body #root .block-container {
-    padding-left: 14px !important;
-    padding-right: 14px !important;
-  }
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-
-# =========================================================
-# FINLIFE 3.3.5 — FINAL VIEWPORT SCROLL + SINGLE BACKGROUND
-# Correct Streamlit scroll owner and eliminate nested background seams.
-# Applies globally: profile access/login, home, feature pages and Admin.
-# =========================================================
-st.markdown(r"""
-<style>
-/* ---------- SINGLE BACKGROUND SOURCE: BODY ONLY ---------- */
-html {
-  width: 100% !important;
-  min-height: 100% !important;
-  overflow: hidden !important; /* scrolling is handled by Streamlit's app viewport */
-  background: #08172d !important;
-}
-body {
-  width: 100% !important;
   min-height: 100% !important;
   margin: 0 !important;
+  background: #08172d !important;
+  box-sizing: border-box !important;
+}
+
+/* 2) The app shell fills the browser width. Do not make it a scrollbox. */
+#root .stApp,
+#root [data-testid="stAppViewContainer"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  max-height: 100vh !important;
+  margin: 0 !important;
+  overflow: hidden !important;
   background:
     radial-gradient(ellipse at 12% 8%, rgba(22,92,164,.22), transparent 42%),
     radial-gradient(ellipse at 88% 12%, rgba(0,128,143,.14), transparent 40%),
     linear-gradient(135deg,#08172d 0%,#0a1b34 52%,#08172d 100%) !important;
-  background-color: #08172d !important;
-  background-attachment: fixed !important;
-  overflow: hidden !important;
-}
-/* All nested Streamlit surfaces are transparent: no repeated gradient repaint/seams. */
-#root, #root > div, #root .stApp,
-#root [data-testid="stAppViewContainer"],
-#root [data-testid="stMain"],
-#root [data-testid="stMain"] > div,
-#root [data-testid="stMainBlockContainer"],
-#root .block-container {
-  background: transparent !important;
-  background-color: transparent !important;
-  background-image: none !important;
   box-sizing: border-box !important;
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-}
-/* Remove all historical stacked pseudo-element backgrounds. */
-body::before, body::after,
-#root::before, #root::after,
-#root .stApp::before, #root .stApp::after,
-#root [data-testid="stAppViewContainer"]::before,
-#root [data-testid="stAppViewContainer"]::after {
-  content: none !important;
-  display: none !important;
-  animation: none !important;
-  filter: none !important;
-  transform: none !important;
-  pointer-events: none !important;
 }
 
-/* ---------- RESTORE THE CORRECT STREAMLIT SCROLL CONTAINER ---------- */
-/* Streamlit pins the app viewport to the browser; it must own vertical scrolling. */
-#root .stApp,
-#root [data-testid="stAppViewContainer"] {
-  position: relative !important;
+/* 3) IMPORTANT: Streamlit's main content region owns vertical scrolling.
+      Keeping the shell fixed while stMain scrolls avoids nested scroll traps. */
+#root [data-testid="stMain"] {
+  width: 100% !important;
+  min-width: 0 !important;
+  max-width: none !important;
   height: 100vh !important;
-  min-height: 100vh !important;
+  min-height: 0 !important;
   max-height: 100vh !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
   overscroll-behavior-y: contain !important;
   -webkit-overflow-scrolling: touch !important;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(112,165,215,.58) rgba(8,23,45,.22);
+  background: transparent !important;
+  box-sizing: border-box !important;
 }
-/* Main and content blocks must expand naturally; they must not become nested scrollboxes. */
-#root [data-testid="stMain"],
+#root [data-testid="stMain"]::-webkit-scrollbar { width: 10px; }
+#root [data-testid="stMain"]::-webkit-scrollbar-track {
+  background: rgba(8,23,45,.22);
+}
+#root [data-testid="stMain"]::-webkit-scrollbar-thumb {
+  background: rgba(112,165,215,.52);
+  border: 2px solid rgba(8,23,45,.35);
+  border-radius: 99px;
+}
+
+/* 4) Content wrappers must grow naturally and must not create nested scrollbars.
+      Remove the older 1440px cap that was being reintroduced by earlier CSS. */
 #root [data-testid="stMain"] > div,
 #root [data-testid="stMainBlockContainer"],
+#root [data-testid="stMainBlockContainer"] > div,
+#root [data-testid="stAppViewContainer"] > .main,
 #root .main,
 #root .block-container {
-  position: relative !important;
+  width: 100% !important;
+  max-width: none !important;
   height: auto !important;
   min-height: 0 !important;
   max-height: none !important;
   overflow: visible !important;
-  flex: 0 0 auto !important;
+  box-sizing: border-box !important;
 }
-/* Ensure the actual content block can grow past one viewport. */
 #root [data-testid="stMainBlockContainer"],
 #root .block-container {
-  width: 100% !important;
-  max-width: none !important;
   padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
-  box-sizing: border-box !important;
 }
 
-/* Sidebar may scroll independently when the navigation is taller than the screen. */
-#root [data-testid="stSidebar"],
-#root [data-testid="stSidebar"] > div:first-child {
-  max-height: 100vh !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain !important;
+/* 5) All route content (login, dashboard, features, Admin) stays in normal flow. */
+#root [data-testid="stMain"] [data-testid="stVerticalBlock"],
+#root [data-testid="stMain"] [data-testid="stHorizontalBlock"],
+#root [data-testid="stMain"] [data-testid="stVerticalBlockBorderWrapper"],
+#root [data-testid="stMain"] [data-testid="stForm"],
+#root [data-testid="stMain"] [data-testid="stExpander"] {
+  max-height: none !important;
 }
 
-/* Tables retain local horizontal scrolling; the page itself does not scroll sideways. */
-#root [data-testid="stDataFrame"],
-#root [data-testid="stTable"] {
-  max-width: 100% !important;
-}
-
-/* Visible scrollbar on desktop; subtle styling without hiding it. */
-#root [data-testid="stAppViewContainer"] {
-  scrollbar-width: thin;
-  scrollbar-color: rgba(112,165,215,.55) rgba(8,23,45,.25);
-}
-#root [data-testid="stAppViewContainer"]::-webkit-scrollbar {
-  width: 10px;
-}
-#root [data-testid="stAppViewContainer"]::-webkit-scrollbar-track {
-  background: rgba(8,23,45,.22);
-}
-#root [data-testid="stAppViewContainer"]::-webkit-scrollbar-thumb {
-  background: rgba(112,165,215,.48);
-  border-radius: 99px;
-  border: 2px solid rgba(8,23,45,.35);
-}
-@media (max-width: 760px) {
-  #root [data-testid="stMainBlockContainer"],
-  #root .block-container {
-    padding-left: 14px !important;
-    padding-right: 14px !important;
-    padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #root [data-testid="stAppViewContainer"] { scroll-behavior: auto !important; }
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-
-# =========================================================
-# FINLIFE V4 — DEFINITIVE VIEWPORT / BACKGROUND NORMALIZATION
-# One scroll owner, identical background paint on every shell.
-# Global: login, home, all modules and Admin.
-# =========================================================
-st.markdown(r"""
-<style>
-/* Same background on every outer layer prevents transparent/opaque seams. */
-html, body, #root, #root > div, #root .stApp,
-#root [data-testid="stAppViewContainer"],
-#root [data-testid="stApp"],
-#root [data-testid="stMain"],
-#root [data-testid="stMain"] > div {
-  background-color: #08172d !important;
-  background-image:
-    radial-gradient(ellipse at 12% 8%, rgba(22,92,164,.20), transparent 42%),
-    radial-gradient(ellipse at 88% 12%, rgba(0,128,143,.13), transparent 40%),
-    linear-gradient(135deg,#08172d 0%,#0a1b34 52%,#08172d 100%) !important;
-  background-repeat: no-repeat !important;
-  background-size: cover !important;
-  background-attachment: scroll !important;
-  box-sizing: border-box !important;
-}
-html, body, #root, #root > div, #root .stApp,
-#root [data-testid="stAppViewContainer"],
-#root [data-testid="stMain"] {
-  width: 100% !important;
-  max-width: 100% !important;
-  min-width: 0 !important;
-  margin: 0 !important;
-}
-html, body {
-  height: 100% !important;
-  overflow: hidden !important;
-}
-
-/* Disable every decorative pseudo-layer, including legacy Aurora layers. */
+/* 6) Remove only legacy full-screen decorative overlays that caused seams/bands.
+      Local card/hero pseudo-elements remain available. */
 html::before, html::after,
 body::before, body::after,
 #root::before, #root::after,
-#root > div::before, #root > div::after,
 #root .stApp::before, #root .stApp::after,
 #root [data-testid="stAppViewContainer"]::before,
 #root [data-testid="stAppViewContainer"]::after,
@@ -8136,67 +7862,30 @@ body::before, body::after,
   pointer-events: none !important;
 }
 
-/* Streamlit's viewport is the sole vertical scroll container. */
-#root .stApp,
-#root [data-testid="stAppViewContainer"] {
-  height: 100vh !important;
-  min-height: 100vh !important;
-  max-height: 100vh !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  overscroll-behavior-y: contain !important;
-  -webkit-overflow-scrolling: touch !important;
-  scrollbar-gutter: stable;
-}
-
-/* Inner content expands to its natural height; never clips login or Admin content. */
-#root [data-testid="stMain"],
-#root [data-testid="stMain"] > div,
-#root [data-testid="stMainBlockContainer"],
-#root [data-testid="stMainBlockContainer"] > div,
-#root .main,
-#root .block-container {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow: visible !important;
-  flex: 0 0 auto !important;
-  box-sizing: border-box !important;
-}
-
-/* Content fills the viewport; remove legacy 1440px cap without changing card widths. */
-#root [data-testid="stMainBlockContainer"],
-#root .block-container {
-  width: 100% !important;
-  max-width: none !important;
-  margin-left: auto !important;
-  margin-right: auto !important;
-  padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
-}
-
-/* Sidebar is separately scrollable only if its own navigation exceeds the viewport. */
+/* 7) Sidebar scrolls independently only when its own navigation is longer. */
 #root [data-testid="stSidebar"] {
   max-height: 100vh !important;
   overflow-y: auto !important;
   overscroll-behavior: contain !important;
 }
 
-/* Tables may scroll inside their own frame; the page never needs horizontal scrolling. */
+/* 8) Keep horizontal scrolling local to wide tables, never the page. */
 #root [data-testid="stDataFrame"],
-#root [data-testid="stTable"] {
+#root [data-testid="stTable"],
+#root .fl-table-scroll {
   max-width: 100% !important;
 }
+#root .fl-table-scroll { overflow-x: auto !important; }
 
 @media (max-width: 760px) {
   #root [data-testid="stMainBlockContainer"],
   #root .block-container {
     padding-left: 14px !important;
     padding-right: 14px !important;
-    padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
   }
 }
 @media (prefers-reduced-motion: reduce) {
-  #root [data-testid="stAppViewContainer"] { scroll-behavior: auto !important; }
+  #root [data-testid="stMain"] { scroll-behavior: auto !important; }
 }
 </style>
 """, unsafe_allow_html=True)
