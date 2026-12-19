@@ -655,16 +655,32 @@ def _compact(raw_text: str) -> str:
 
 
 def inject_finlife_3d_bg(mode: str = "vivid") -> None:
-    """
-    Nạp nền 3D Cyberpunk chuyển động phía sau FINLIFE, giữ nguyên 100% bố cục cũ.
-    - mode="vivid": Rực rỡ cho màn hình Đăng nhập & Trang chủ.
-    - mode="subtle": Dịu hơn cho Trung tâm quản trị (dễ đọc bảng & chỉ số).
-    """
-    fx_opacity = "0.60" if mode == "subtle" else "0.94"
-    card_alpha = "0.82" if mode == "subtle" else "0.70"
-
-    css = re.sub(r"/\*.*?\*/", "", FINLIFE_3D_CSS, flags=re.S)
-    css = css.replace("__FX_OPACITY__", fx_opacity).replace("__CARD_ALPHA__", card_alpha)
-    css = _compact(css)
-    scene = _compact(FINLIFE_3D_SCENE_HTML)
-    st.markdown(f"<style>{css}</style>{scene}", unsafe_allow_html=True)
+    glow = "0.18" if mode == "subtle" else "0.30"
+    st.markdown(f"""
+    <style>
+    .stApp {{
+        background-color: #061318 !important;
+        background-image:
+            radial-gradient(at 12% 18%, rgba(16, 185, 129, {glow}) 0px, transparent 48%),
+            radial-gradient(at 86% 14%, rgba(20, 184, 166, {glow}) 0px, transparent 45%),
+            radial-gradient(at 78% 85%, rgba(245, 158, 11, 0.12) 0px, transparent 50%),
+            radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px) !important;
+        background-size: auto, auto, auto, 28px 28px !important;
+        background-attachment: fixed !important;
+    }}
+    [data-testid="stAppViewContainer"],
+    [data-testid="stMain"] {{
+        background: transparent !important;
+    }}
+    html body [data-testid="stSidebar"] {{
+        z-index: 999 !important;
+        background: rgba(6, 20, 24, 0.86) !important;
+        backdrop-filter: blur(12px) !important;
+        border-right: 1px solid rgba(52, 211, 153, 0.25) !important;
+    }}
+    header[data-testid="stHeader"] {{
+        z-index: 998 !important;
+        background: transparent !important;
+    }}
+    </style>
+    """, unsafe_allow_html=True)
