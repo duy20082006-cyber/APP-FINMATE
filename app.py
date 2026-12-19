@@ -7659,3 +7659,181 @@ st.markdown(r"""
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+
+# =========================================================
+# FINLIFE 3.3.2 — HOME / FULL PAGE SCROLL RESTORE
+# Final override: keep one predictable vertical scroll area.
+# =========================================================
+st.markdown(r"""
+<style>
+/* The browser viewport must remain the outer frame, not a clipped content box. */
+html, body, #root {
+  min-height: 100% !important;
+  height: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
+}
+
+/* Streamlit app shell grows with the page; never crop long home-page content. */
+html body #root,
+html body #root > div,
+html body #root .stApp,
+html body #root [data-testid="stAppViewContainer"] {
+  height: auto !important;
+  min-height: 100vh !important;
+  max-height: none !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+}
+
+/* Main content is not a fixed-height panel and must not create a nested scrollbar. */
+html body #root [data-testid="stMain"],
+html body #root [data-testid="stMain"] > div,
+html body #root [data-testid="stMainBlockContainer"],
+html body #root .main,
+html body #root .block-container {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  overscroll-behavior: auto !important;
+}
+
+/* Preserve normal document flow and avoid sticky/fixed content covering the page. */
+html body #root [data-testid="stMainBlockContainer"] {
+  padding-bottom: max(3rem, env(safe-area-inset-bottom)) !important;
+  scroll-margin-top: 1rem !important;
+}
+
+/* Smooth, accessible manual scrolling; no forced snap that can hide sections. */
+html {
+  scroll-behavior: smooth !important;
+  scroll-padding-top: 1rem !important;
+}
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+}
+
+/* Keep data tables independently scrollable only when their own width requires it. */
+html body #root [data-testid="stDataFrame"],
+html body #root [data-testid="stTable"] {
+  max-width: 100% !important;
+}
+
+/* On small screens, preserve full content width and bottom breathing room. */
+@media (max-width: 760px) {
+  html body #root [data-testid="stMainBlockContainer"],
+  html body #root .block-container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    padding-bottom: max(3.5rem, env(safe-area-inset-bottom)) !important;
+  }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+
+# =========================================================
+# FINLIFE 3.3.3 — GLOBAL DOCUMENT SCROLL POLICY
+# Applies to every route/page, including Admin and dashboards.
+# =========================================================
+st.markdown(r"""
+<style>
+/* One browser-level vertical scroll for the entire Streamlit app. */
+html {
+  height: auto !important;
+  min-height: 100% !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  scroll-behavior: smooth !important;
+  overscroll-behavior-y: auto !important;
+}
+body, #root {
+  height: auto !important;
+  min-height: 100% !important;
+  max-height: none !important;
+  overflow-x: hidden !important;
+  overflow-y: visible !important;
+}
+
+/* All Streamlit shells must expand with content on every page. */
+#root > div,
+#root .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stApp"],
+#root [data-testid="stMain"],
+#root [data-testid="stMain"] > div,
+#root [data-testid="stMainBlockContainer"],
+#root .main,
+#root .block-container,
+#root [data-testid="stVerticalBlock"],
+#root [data-testid="stHorizontalBlock"] {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow-y: visible !important;
+  box-sizing: border-box !important;
+}
+
+/* App viewport occupies at least the screen, then grows for long content. */
+#root .stApp,
+#root [data-testid="stAppViewContainer"] {
+  min-height: 100vh !important;
+  overflow-x: clip !important;
+}
+#root [data-testid="stMain"],
+#root [data-testid="stMain"] > div,
+#root [data-testid="stMainBlockContainer"],
+#root .main,
+#root .block-container {
+  min-height: 100vh !important;
+  overflow-x: clip !important;
+  padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
+}
+
+/* Sidebar can scroll internally when its navigation exceeds screen height. */
+#root [data-testid="stSidebar"],
+#root [data-testid="stSidebar"] > div:first-child {
+  max-height: 100vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+/* Only data grids/tables may have their own horizontal scrolling. */
+#root [data-testid="stDataFrame"],
+#root [data-testid="stTable"] {
+  max-width: 100% !important;
+}
+
+/* Prevent content blocks from imposing fixed viewport heights. */
+#root [data-testid="stVerticalBlockBorderWrapper"],
+#root [data-testid="stExpander"],
+#root [data-testid="stForm"] {
+  max-height: none !important;
+}
+
+/* Avoid sticky/fixed page sections obscuring content while scrolling. */
+#root [data-testid="stMain"] [style*="position: fixed"],
+#root [data-testid="stMain"] [style*="position:fixed"] {
+  max-height: none;
+}
+
+/* Respect reduced-motion preference. */
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto !important; }
+}
+@media (max-width: 760px) {
+  #root [data-testid="stMainBlockContainer"],
+  #root .block-container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
+  }
+}
+</style>
+""", unsafe_allow_html=True)
