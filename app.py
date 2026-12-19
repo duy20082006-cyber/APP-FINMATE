@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 FINLIFE
-Streamlit + Neon PostgreSQL + Personal Profile Code + Gemini AI + Smooth Performance Optimizations v3.3.4
+Streamlit + Neon PostgreSQL + Recoverable Encrypted Profile Code + Gemini AI + Smooth Performance Optimizations v3.3.4
 Run: streamlit run app.py
 """
 
@@ -13,6 +13,7 @@ import sqlite3
 import json
 import secrets
 import hashlib
+import hmac
 import unicodedata
 from datetime import date, datetime, timedelta
 
@@ -2417,6 +2418,7 @@ TURSO_AUTH_TOKEN = _read_secret("TURSO_AUTH_TOKEN")
 # Neon/PostgreSQL is the recommended persistent store for Streamlit Community Cloud.
 # DATABASE_URL is the standard Neon connection string; NEON_DATABASE_URL is accepted too.
 DATABASE_URL = _read_secret("DATABASE_URL") or _read_secret("NEON_DATABASE_URL")
+PROFILE_CODE_ENCRYPTION_KEY = _read_secret("PROFILE_CODE_ENCRYPTION_KEY")
 CLOUDINARY_CLOUD_NAME = _read_secret("CLOUDINARY_CLOUD_NAME")
 CLOUDINARY_API_KEY = _read_secret("CLOUDINARY_API_KEY")
 CLOUDINARY_API_SECRET = _read_secret("CLOUDINARY_API_SECRET")
@@ -3298,6 +3300,52 @@ def profile_code_lookup_key(code):
     return f"profile-{digest}@financelife.local"
 
 
+def _profile_code_crypto_key():
+    """Derive a stable encryption key from a dedicated Streamlit Secret or DB secret."""
+    material = PROFILE_CODE_ENCRYPTION_KEY or DATABASE_URL or TURSO_AUTH_TOKEN or TURSO_DATABASE_URL
+    if not material:
+        # Local-only fallback. On Streamlit Cloud, configure PROFILE_CODE_ENCRYPTION_KEY
+        # in Secrets so key continuity does not depend on a local file path.
+        material = "FINLIFE-LOCAL-" + LOCAL_DB_PATH
+    return hashlib.sha256(("FINLIFE-PROFILE-ENCRYPTION-V1:" + str(material)).encode("utf-8")).digest()
+
+
+def encrypt_profile_code(code):
+    """Encrypt code using an HMAC-derived stream and authenticate ciphertext."""
+    key = _profile_code_crypto_key()
+    nonce = secrets.token_bytes(16)
+    plain = str(code).encode("utf-8")
+    stream = bytearray()
+    counter = 0
+    while len(stream) < len(plain):
+        stream.extend(hmac.new(key, b"ENC" + nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest())
+        counter += 1
+    cipher = bytes(a ^ b for a, b in zip(plain, stream))
+    tag = hmac.new(key, b"MAC" + nonce + cipher, hashlib.sha256).digest()
+    return "PROFILE_ONLY$ENC$" + __import__("base64").urlsafe_b64encode(nonce + tag + cipher).decode("ascii")
+
+
+def decrypt_profile_code(stored):
+    prefix = "PROFILE_ONLY$ENC$"
+    if not str(stored or "").startswith(prefix):
+        return None
+    try:
+        raw = __import__("base64").urlsafe_b64decode(str(stored)[len(prefix):].encode("ascii"))
+        nonce, tag, cipher = raw[:16], raw[16:48], raw[48:]
+        key = _profile_code_crypto_key()
+        expected = hmac.new(key, b"MAC" + nonce + cipher, hashlib.sha256).digest()
+        if not hmac.compare_digest(tag, expected):
+            return None
+        stream = bytearray()
+        counter = 0
+        while len(stream) < len(cipher):
+            stream.extend(hmac.new(key, b"ENC" + nonce + counter.to_bytes(4, "big"), hashlib.sha256).digest())
+            counter += 1
+        return bytes(a ^ b for a, b in zip(cipher, stream)).decode("utf-8")
+    except Exception:
+        return None
+
+
 def _activate_profile(user, code=None):
     st.session_state.user_id = str(user["id"])
     st.session_state.display_name = (user.get("display_name") or "Người dùng FINLIFE").strip()
@@ -3339,7 +3387,7 @@ def create_personal_profile(display_name):
     lookup_key = profile_code_lookup_key(code)
     # password_hash remains populated only for compatibility with databases created
     # by earlier email/password versions. The new flow never authenticates with it.
-    internal_hash = "PROFILE_ONLY$" + secrets.token_urlsafe(48)
+    internal_hash = encrypt_profile_code(code)
     rows = db_insert("users", {
         "email": lookup_key,
         "password_hash": internal_hash,
@@ -3365,7 +3413,7 @@ def issue_new_profile_code(user_id):
     """Rotate the active profile code. The previous code stops working immediately."""
     code = generate_profile_code()
     lookup_key = profile_code_lookup_key(code)
-    db_execute("UPDATE users SET email=%s WHERE id=%s", [lookup_key, str(user_id)])
+    db_execute("UPDATE users SET email=%s,password_hash=%s WHERE id=%s", [lookup_key, encrypt_profile_code(code), str(user_id)])
     return code
 
 
@@ -3392,7 +3440,7 @@ def migrate_legacy_account_to_profile(email, password):
         raise ValueError("Email hoặc mật khẩu cũ không chính xác.")
     code = generate_profile_code()
     lookup_key = profile_code_lookup_key(code)
-    internal_hash = "PROFILE_ONLY$" + secrets.token_urlsafe(48)
+    internal_hash = encrypt_profile_code(code)
     db_execute(
         "UPDATE users SET email=%s,password_hash=%s WHERE id=%s",
         [lookup_key, internal_hash, user["id"]]
@@ -4382,6 +4430,17 @@ with st.sidebar:
                 st.rerun()
             except Exception as exc:
                 st.error(f"Không cấp lại được mã: {exc}")
+        if st.button("Hiển thị mã hồ sơ hiện tại", key="show_profile_code", use_container_width=True):
+            try:
+                stored_user = db_execute("SELECT password_hash FROM users WHERE id=%s", [str(st.session_state.user_id)], "one")
+                current_code = decrypt_profile_code((stored_user or {}).get("password_hash"))
+                if current_code:
+                    st.session_state.profile_code_reveal = current_code
+                    st.rerun()
+                else:
+                    st.warning("Mã của hồ sơ này được tạo từ phiên bản cũ nên không thể khôi phục. Hãy chọn ‘Cấp lại mã hồ sơ’ để tạo mã mới; mã cũ sẽ ngừng hoạt động.")
+            except Exception as exc:
+                st.error(f"Không đọc được mã hồ sơ: {exc}")
 
 # Defensive authentication boundary: Streamlit can rerun this section after a
 # session reset or when the profile-access branch has not populated user_id.
@@ -4416,7 +4475,7 @@ if st.session_state.get("profile_code_reveal"):
             unsafe_allow_html=True,
         )
         st.caption("Bạn hãy bôi đen mã ở trên và nhấn Ctrl + C để sao chép, sau đó lưu ở nơi an toàn.")
-        st.warning("Hãy sao chép và lưu mã này ở nơi an toàn. Nếu mất mã, bạn có thể cấp mã mới ở thanh bên; mã cũ sẽ ngừng hoạt động.")
+        st.warning("Bạn có thể xem lại mã hiện tại trong mục Tài khoản & bảo mật. Nếu không còn nhớ mã, hãy cấp mã mới; mã cũ sẽ ngừng hoạt động.")
         if st.button("Tôi đã lưu mã hồ sơ", type="primary", key="confirm_profile_code_saved"):
             st.session_state.pop("profile_code_reveal", None)
             st.rerun()
