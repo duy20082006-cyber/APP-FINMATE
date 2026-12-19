@@ -8079,3 +8079,124 @@ body::before, body::after,
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+
+# =========================================================
+# FINLIFE V4 — DEFINITIVE VIEWPORT / BACKGROUND NORMALIZATION
+# One scroll owner, identical background paint on every shell.
+# Global: login, home, all modules and Admin.
+# =========================================================
+st.markdown(r"""
+<style>
+/* Same background on every outer layer prevents transparent/opaque seams. */
+html, body, #root, #root > div, #root .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stApp"],
+#root [data-testid="stMain"],
+#root [data-testid="stMain"] > div {
+  background-color: #08172d !important;
+  background-image:
+    radial-gradient(ellipse at 12% 8%, rgba(22,92,164,.20), transparent 42%),
+    radial-gradient(ellipse at 88% 12%, rgba(0,128,143,.13), transparent 40%),
+    linear-gradient(135deg,#08172d 0%,#0a1b34 52%,#08172d 100%) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-attachment: scroll !important;
+  box-sizing: border-box !important;
+}
+html, body, #root, #root > div, #root .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stMain"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin: 0 !important;
+}
+html, body {
+  height: 100% !important;
+  overflow: hidden !important;
+}
+
+/* Disable every decorative pseudo-layer, including legacy Aurora layers. */
+html::before, html::after,
+body::before, body::after,
+#root::before, #root::after,
+#root > div::before, #root > div::after,
+#root .stApp::before, #root .stApp::after,
+#root [data-testid="stAppViewContainer"]::before,
+#root [data-testid="stAppViewContainer"]::after,
+#root [data-testid="stMain"]::before,
+#root [data-testid="stMain"]::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  filter: none !important;
+  transform: none !important;
+  pointer-events: none !important;
+}
+
+/* Streamlit's viewport is the sole vertical scroll container. */
+#root .stApp,
+#root [data-testid="stAppViewContainer"] {
+  height: 100vh !important;
+  min-height: 100vh !important;
+  max-height: 100vh !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+  scrollbar-gutter: stable;
+}
+
+/* Inner content expands to its natural height; never clips login or Admin content. */
+#root [data-testid="stMain"],
+#root [data-testid="stMain"] > div,
+#root [data-testid="stMainBlockContainer"],
+#root [data-testid="stMainBlockContainer"] > div,
+#root .main,
+#root .block-container {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  flex: 0 0 auto !important;
+  box-sizing: border-box !important;
+}
+
+/* Content fills the viewport; remove legacy 1440px cap without changing card widths. */
+#root [data-testid="stMainBlockContainer"],
+#root .block-container {
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
+}
+
+/* Sidebar is separately scrollable only if its own navigation exceeds the viewport. */
+#root [data-testid="stSidebar"] {
+  max-height: 100vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+/* Tables may scroll inside their own frame; the page never needs horizontal scrolling. */
+#root [data-testid="stDataFrame"],
+#root [data-testid="stTable"] {
+  max-width: 100% !important;
+}
+
+@media (max-width: 760px) {
+  #root [data-testid="stMainBlockContainer"],
+  #root .block-container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root [data-testid="stAppViewContainer"] { scroll-behavior: auto !important; }
+}
+</style>
+""", unsafe_allow_html=True)
