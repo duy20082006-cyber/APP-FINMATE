@@ -7837,3 +7837,109 @@ body, #root {
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+
+# =========================================================
+# FINLIFE 3.3.4 — UNIFORM FULL-WIDTH BACKGROUND FIX
+# Final global override for login, home, every page and Admin.
+# Remove stacked oversized pseudo-elements that cause a right-side band.
+# =========================================================
+st.markdown(r"""
+<style>
+/* Make the document and Streamlit root use the full browser width. */
+html, body, #root,
+#root > div, #root .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stMain"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  box-sizing: border-box !important;
+}
+html, body {
+  min-height: 100% !important;
+  height: auto !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  background: #08172d !important;
+}
+/* One consistent background across the whole app, no iframe-like color seam. */
+html body,
+html body #root,
+html body #root > div,
+html body #root .stApp,
+html body #root [data-testid="stAppViewContainer"],
+html body #root [data-testid="stMain"],
+html body #root [data-testid="stMain"] > div {
+  background-color: #08172d !important;
+  background-image:
+    radial-gradient(ellipse at 12% 8%, rgba(22, 92, 164, .24), transparent 42%),
+    radial-gradient(ellipse at 88% 12%, rgba(0, 128, 143, .16), transparent 40%),
+    linear-gradient(135deg, #08172d 0%, #0a1b34 52%, #08172d 100%) !important;
+  background-repeat: no-repeat !important;
+  background-size: cover !important;
+  background-attachment: fixed !important;
+}
+/* Disable every old decorative pseudo-layer: several generations were stacked. */
+html body::before, html body::after,
+html body #root::before, html body #root::after,
+html body #root .stApp::before, html body #root .stApp::after,
+html body #root [data-testid="stAppViewContainer"]::before,
+html body #root [data-testid="stAppViewContainer"]::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  filter: none !important;
+  transform: none !important;
+  box-shadow: none !important;
+  pointer-events: none !important;
+}
+/* Keep all page content above the single background and allow full-page scrolling. */
+html body #root .stApp,
+html body #root [data-testid="stAppViewContainer"],
+html body #root [data-testid="stMain"],
+html body #root [data-testid="stMain"] > div,
+html body #root [data-testid="stMainBlockContainer"],
+html body #root .block-container {
+  height: auto !important;
+  min-height: 100vh !important;
+  max-height: none !important;
+  overflow-x: clip !important;
+  overflow-y: visible !important;
+  position: relative !important;
+  z-index: 1 !important;
+}
+/* Remove old centered max-width limit responsible for mismatched page backgrounds. */
+html body #root [data-testid="stMainBlockContainer"],
+html body #root .stApp [data-testid="stMainBlockContainer"],
+html body #root .block-container {
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  box-sizing: border-box !important;
+}
+/* Preserve table horizontal scroll, not whole-page horizontal overflow. */
+html body #root [data-testid="stDataFrame"],
+html body #root [data-testid="stTable"] {
+  max-width: 100% !important;
+}
+/* Sidebar remains above the background and scrolls if its menu is long. */
+html body #root [data-testid="stSidebar"] {
+  position: relative !important;
+  z-index: 2 !important;
+  max-height: 100vh !important;
+  overflow-y: auto !important;
+}
+@media (max-width: 760px) {
+  html body #root [data-testid="stMainBlockContainer"],
+  html body #root .block-container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
+</style>
+""", unsafe_allow_html=True)
