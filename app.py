@@ -1246,7 +1246,7 @@ html, body, [data-testid="stAppViewContainer"], .stApp {
 .stApp {
   position:relative !important;
   isolation:isolate !important;
-  overflow-x:hidden !important;
+
   background:
     radial-gradient(ellipse at 8% 12%, rgba(56,104,202,.34), transparent 38%),
     radial-gradient(ellipse at 91% 15%, rgba(0,184,190,.25), transparent 34%),
@@ -4124,6 +4124,49 @@ body::before, body::after,
 </style>
 """, unsafe_allow_html=True)
 
+
+# =========================================================
+# FINLIFE — LOGIN / HOME / ADMIN SCROLL FIX
+# Keep Streamlit's main viewport as the only vertical scroll container.
+# =========================================================
+st.markdown(r"""
+<style>
+/* A clipped .stApp creates a nested scroll context and can trap wheel scrolling.
+   Keep the app wrapper transparent to scrolling; Streamlit's stMain owns scroll. */
+html body .stApp {
+  overflow: visible !important;
+  min-height: 0 !important;
+  height: auto !important;
+}
+html body [data-testid="stAppViewContainer"] {
+  overflow: visible !important;
+  min-height: 100vh !important;
+  height: auto !important;
+}
+html body [data-testid="stMain"] {
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  height: auto !important;
+  min-height: 100vh !important;
+  max-height: none !important;
+}
+html body [data-testid="stMainBlockContainer"] {
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  padding-bottom: 4rem !important;
+}
+/* Prevent fixed backdrop pseudo-elements from covering or intercepting the page. */
+html body::before,
+html body::after,
+html body .stApp::before,
+html body .stApp::after {
+  pointer-events: none !important;
+}
+</style>
+""", unsafe_allow_html=True)
+
 # Admin routing must run at module level, before the personal-profile gate.
 # Otherwise a successful Admin login is sent back to the profile access screen.
 if st.session_state.get("is_admin"):
@@ -6453,111 +6496,7 @@ html body .stApp [data-testid="stNumberInput"] button {
 
 
 
-st.markdown("""
-<style>
-/* V13 BACKDROP: fixed decorative canvas sits behind every app element */
-html, body, #root {
-  min-height:100% !important;
-  background:#081326 !important;
-}
-html body {
-  position:relative !important;
-  isolation:isolate !important;
-}
-html body .stApp {
-  min-height:100vh !important;
-  position:relative !important;
-  z-index:2 !important;
-  overflow-x:clip !important;
-  background:transparent !important;
-}
-html body [data-testid="stAppViewContainer"],
-html body [data-testid="stMain"],
-html body [data-testid="stMain"] > div {
-  background:transparent !important;
-}
-/* Motion is a fixed BODY-level canvas: visible, stationary, and behind app content. */
-html body::before {
-  content:"" !important;
-  position:fixed !important;
-  inset:0 !important;
-  z-index:0 !important;
-  pointer-events:none !important;
-  opacity:.72 !important;
-  background:
-    radial-gradient(circle at 8% 18%,rgba(98,220,255,.95) 0 1.8px,transparent 3.8px),
-    radial-gradient(circle at 24% 72%,rgba(111,156,255,.85) 0 1.5px,transparent 3.6px),
-    radial-gradient(circle at 48% 32%,rgba(0,224,211,.78) 0 1.8px,transparent 3.8px),
-    radial-gradient(circle at 72% 78%,rgba(184,139,255,.8) 0 1.7px,transparent 3.6px),
-    radial-gradient(circle at 91% 24%,rgba(245,199,111,.72) 0 1.5px,transparent 3.5px),
-    repeating-linear-gradient(118deg,transparent 0 118px,rgba(112,181,255,.055) 119px 120px),
-    linear-gradient(115deg,transparent 0 42%,rgba(0,205,221,.055) 50%,transparent 58%);
-  background-size:460px 420px,560px 520px,520px 460px,620px 540px,680px 500px,auto,220% 100%;
-  animation:flV13Particles 24s linear infinite,flV13Aurora 28s ease-in-out infinite alternate !important;
-}
-/* Slow glowing financial-network lines and soft light orbs. */
-html body::after {
-  content:"" !important;
-  position:fixed !important;
-  inset:-12% !important;
-  z-index:0 !important;
-  pointer-events:none !important;
-  opacity:.42 !important;
-  background:
-    radial-gradient(ellipse at 15% 30%,rgba(44,120,255,.24),transparent 34%),
-    radial-gradient(ellipse at 82% 24%,rgba(0,220,205,.20),transparent 32%),
-    radial-gradient(ellipse at 64% 82%,rgba(142,91,255,.20),transparent 38%),
-    linear-gradient(145deg,transparent 46%,rgba(80,190,255,.10) 49.8%,rgba(80,190,255,.02) 50.2%,transparent 54%),
-    linear-gradient(35deg,transparent 40%,rgba(0,210,220,.08) 49.8%,rgba(0,210,220,.015) 50.2%,transparent 60%);
-  background-size:130% 130%,120% 120%,145% 145%,180% 180%,190% 190%;
-  animation:flV13Network 22s ease-in-out infinite alternate !important;
-}
-@keyframes flV13Particles {
-  0% { background-position:0 0,0 0,0 0,0 0,0 0,0 0,0% 50%; }
-  50% { background-position:90px -70px,-80px 100px,70px 90px,110px -80px,-60px 70px,0 0,55% 50%; }
-  100% { background-position:180px -140px,-160px 200px,140px 180px,220px -160px,-120px 140px,0 0,100% 50%; }
-}
-@keyframes flV13Aurora {
-  0% { filter:hue-rotate(0deg); }
-  100% { filter:hue-rotate(15deg); }
-}
-@keyframes flV13Network {
-  0% { transform:translate3d(-1%,0,0) scale(1); }
-  50% { transform:translate3d(1%,-.7%,0) scale(1.025); }
-  100% { transform:translate3d(-.5%,1%,0) scale(1.015); }
-}
-/* Explicitly keep Streamlit chrome, content, sidebar and widgets above the canvas. */
-html body [data-testid="stHeader"],
-html body [data-testid="stMain"],
-html body [data-testid="stSidebar"],
-html body [data-testid="stBottom"],
-html body [data-testid="stStatusWidget"],
-html body [data-testid="stToolbar"] {
-  position:relative !important;
-  z-index:2 !important;
-}
-html body [data-testid="stMain"],
-html body [data-testid="stMain"] > div,
-html body [data-testid="stSidebar"],
-html body [data-testid="stSidebar"] > div,
-html body [data-testid="stVerticalBlock"],
-html body [data-testid="stHorizontalBlock"] {
-  background-color:transparent !important;
-}
-/* Give text-bearing panels a stable opaque glass surface, so backdrop never washes text out. */
-html body .stApp [data-testid="stVerticalBlockBorderWrapper"] {
-  background:rgba(15,30,55,.94) !important;
-  border-color:rgba(91,132,190,.62) !important;
-}
-@media (max-width:768px) {
-  html body::before {opacity:.48 !important;animation-duration:38s,40s !important;}
-  html body::after {opacity:.25 !important;animation-duration:32s !important;}
-}
-@media (prefers-reduced-motion:reduce) {
-  html body::before,html body::after {animation:none !important;}
-}
-</style>
-""", unsafe_allow_html=True)
+
 
 st.markdown("""
 
