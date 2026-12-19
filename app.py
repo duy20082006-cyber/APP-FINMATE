@@ -7943,3 +7943,139 @@ html body #root [data-testid="stSidebar"] {
 }
 </style>
 """, unsafe_allow_html=True)
+
+
+
+# =========================================================
+# FINLIFE 3.3.5 — FINAL VIEWPORT SCROLL + SINGLE BACKGROUND
+# Correct Streamlit scroll owner and eliminate nested background seams.
+# Applies globally: profile access/login, home, feature pages and Admin.
+# =========================================================
+st.markdown(r"""
+<style>
+/* ---------- SINGLE BACKGROUND SOURCE: BODY ONLY ---------- */
+html {
+  width: 100% !important;
+  min-height: 100% !important;
+  overflow: hidden !important; /* scrolling is handled by Streamlit's app viewport */
+  background: #08172d !important;
+}
+body {
+  width: 100% !important;
+  min-height: 100% !important;
+  margin: 0 !important;
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(22,92,164,.22), transparent 42%),
+    radial-gradient(ellipse at 88% 12%, rgba(0,128,143,.14), transparent 40%),
+    linear-gradient(135deg,#08172d 0%,#0a1b34 52%,#08172d 100%) !important;
+  background-color: #08172d !important;
+  background-attachment: fixed !important;
+  overflow: hidden !important;
+}
+/* All nested Streamlit surfaces are transparent: no repeated gradient repaint/seams. */
+#root, #root > div, #root .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stMain"],
+#root [data-testid="stMain"] > div,
+#root [data-testid="stMainBlockContainer"],
+#root .block-container {
+  background: transparent !important;
+  background-color: transparent !important;
+  background-image: none !important;
+  box-sizing: border-box !important;
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+}
+/* Remove all historical stacked pseudo-element backgrounds. */
+body::before, body::after,
+#root::before, #root::after,
+#root .stApp::before, #root .stApp::after,
+#root [data-testid="stAppViewContainer"]::before,
+#root [data-testid="stAppViewContainer"]::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  filter: none !important;
+  transform: none !important;
+  pointer-events: none !important;
+}
+
+/* ---------- RESTORE THE CORRECT STREAMLIT SCROLL CONTAINER ---------- */
+/* Streamlit pins the app viewport to the browser; it must own vertical scrolling. */
+#root .stApp,
+#root [data-testid="stAppViewContainer"] {
+  position: relative !important;
+  height: 100vh !important;
+  min-height: 100vh !important;
+  max-height: 100vh !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: contain !important;
+  -webkit-overflow-scrolling: touch !important;
+}
+/* Main and content blocks must expand naturally; they must not become nested scrollboxes. */
+#root [data-testid="stMain"],
+#root [data-testid="stMain"] > div,
+#root [data-testid="stMainBlockContainer"],
+#root .main,
+#root .block-container {
+  position: relative !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  overflow: visible !important;
+  flex: 0 0 auto !important;
+}
+/* Ensure the actual content block can grow past one viewport. */
+#root [data-testid="stMainBlockContainer"],
+#root .block-container {
+  width: 100% !important;
+  max-width: none !important;
+  padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
+  box-sizing: border-box !important;
+}
+
+/* Sidebar may scroll independently when the navigation is taller than the screen. */
+#root [data-testid="stSidebar"],
+#root [data-testid="stSidebar"] > div:first-child {
+  max-height: 100vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+
+/* Tables retain local horizontal scrolling; the page itself does not scroll sideways. */
+#root [data-testid="stDataFrame"],
+#root [data-testid="stTable"] {
+  max-width: 100% !important;
+}
+
+/* Visible scrollbar on desktop; subtle styling without hiding it. */
+#root [data-testid="stAppViewContainer"] {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(112,165,215,.55) rgba(8,23,45,.25);
+}
+#root [data-testid="stAppViewContainer"]::-webkit-scrollbar {
+  width: 10px;
+}
+#root [data-testid="stAppViewContainer"]::-webkit-scrollbar-track {
+  background: rgba(8,23,45,.22);
+}
+#root [data-testid="stAppViewContainer"]::-webkit-scrollbar-thumb {
+  background: rgba(112,165,215,.48);
+  border-radius: 99px;
+  border: 2px solid rgba(8,23,45,.35);
+}
+@media (max-width: 760px) {
+  #root [data-testid="stMainBlockContainer"],
+  #root .block-container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+    padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  #root [data-testid="stAppViewContainer"] { scroll-behavior: auto !important; }
+}
+</style>
+""", unsafe_allow_html=True)
