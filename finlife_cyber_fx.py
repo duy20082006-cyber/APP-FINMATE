@@ -655,32 +655,39 @@ def _compact(raw_text: str) -> str:
 
 
 def inject_finlife_3d_bg(mode: str = "vivid") -> None:
-    glow = "0.18" if mode == "subtle" else "0.30"
-    st.markdown(f"""
-    <style>
-    .stApp {{
+    glow = "0.26" if mode == "subtle" else "0.42"
+    raw_css = """
+    html body .stApp {
         background-color: #061318 !important;
         background-image:
-            radial-gradient(at 12% 18%, rgba(16, 185, 129, {glow}) 0px, transparent 48%),
-            radial-gradient(at 86% 14%, rgba(20, 184, 166, {glow}) 0px, transparent 45%),
-            radial-gradient(at 78% 85%, rgba(245, 158, 11, 0.12) 0px, transparent 50%),
-            radial-gradient(rgba(148, 163, 184, 0.08) 1px, transparent 1px) !important;
-        background-size: auto, auto, auto, 28px 28px !important;
+            radial-gradient(at 12% 18%, rgba(16, 185, 129, __GLOW__) 0px, transparent 50%),
+            radial-gradient(at 88% 12%, rgba(20, 184, 166, __GLOW__) 0px, transparent 48%),
+            radial-gradient(at 78% 86%, rgba(245, 158, 11, 0.18) 0px, transparent 52%),
+            radial-gradient(rgba(148, 163, 184, 0.12) 1px, transparent 1px) !important;
+        background-size: 100% 100%, 100% 100%, 100% 100%, 28px 28px !important;
+        background-repeat: no-repeat, no-repeat, no-repeat, repeat !important;
         background-attachment: fixed !important;
-    }}
-    [data-testid="stAppViewContainer"],
-    [data-testid="stMain"] {{
+    }
+    html body [data-testid="stAppViewContainer"],
+    html body [data-testid="stAppViewContainer"] > .main,
+    html body [data-testid="stMain"],
+    html body section.main {
         background: transparent !important;
-    }}
-    html body [data-testid="stSidebar"] {{
+    }
+    html body [data-testid="stSidebar"] {
         z-index: 999 !important;
         background: rgba(6, 20, 24, 0.86) !important;
         backdrop-filter: blur(12px) !important;
+        -webkit-backdrop-filter: blur(12px) !important;
         border-right: 1px solid rgba(52, 211, 153, 0.25) !important;
-    }}
-    header[data-testid="stHeader"] {{
+    }
+    html body [data-testid="stSidebar"] > div:first-child {
+        background: transparent !important;
+    }
+    html body [data-testid="stHeader"] {
         z-index: 998 !important;
         background: transparent !important;
-    }}
-    </style>
-    """, unsafe_allow_html=True)
+    }
+    """
+    css = " ".join(raw_css.replace("__GLOW__", glow).split())
+    st.markdown(f"<style>{css}</style>", unsafe_allow_html=True)
