@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 FINLIFE
-Streamlit + Turso Cloud + Personal Profile Code + Rule-based Finance Chatbox + Cloudinary Images
+Streamlit + Neon PostgreSQL + Personal Profile Code + Gemini AI + Smooth Performance Optimizations v3.3.4
 Run: streamlit run app.py
 """
 
@@ -169,6 +169,7 @@ def _fl_plotly_chart(figure_or_data, *args, **kwargs):
                 tickfont=dict(color="#BFD1EA"),
                 title_font=dict(color="#DCEAFF")
             )
+        kwargs.setdefault("config", {"displayModeBar": False, "responsive": True, "scrollZoom": False})
         return _FL_ORIGINAL_PLOTLY_CHART(fig, *args, **kwargs)
     except Exception:
         return _FL_ORIGINAL_PLOTLY_CHART(figure_or_data, *args, **kwargs)
@@ -227,21 +228,31 @@ def _fl_render_html_table(data, *, hide_index=False):
         return False
 
 def _fl_dataframe(data=None, *args, **kwargs):
-    # Data tables in FINANCELIFE are reports, not data editors. Render with a
-    # deterministic theme so Streamlit's embedded grid cannot fall back to white.
-    hide_index = bool(kwargs.pop("hide_index", False))
-    kwargs.pop("use_container_width", None)
-    kwargs.pop("width", None)
-    kwargs.pop("height", None)
-    kwargs.pop("column_config", None)
-    kwargs.pop("disabled", None)
-    kwargs.pop("key", None)
-    if _fl_render_html_table(data, hide_index=hide_index):
+    """Use lightweight native grids for large tables; keep branded HTML for small tables."""
+    hide_index = bool(kwargs.get("hide_index", False))
+    try:
+        frame = data.data if isinstance(data, _PandasStyler) else data
+        rows, cols = frame.shape if isinstance(frame, pd.DataFrame) else (0, 0)
+    except Exception:
+        rows, cols = (0, 0)
+
+    # Serializing a large Pandas Styler to HTML on every Streamlit rerun is
+    # expensive and creates a large browser DOM. Native grids virtualize rows.
+    if rows <= 60 and cols <= 12 and _fl_render_html_table(data, hide_index=hide_index):
         return None
-    return _FL_ORIGINAL_DATAFRAME(data, *args, **kwargs)
+
+    native_kwargs = dict(kwargs)
+    if hide_index:
+        native_kwargs["hide_index"] = True
+    return _FL_ORIGINAL_DATAFRAME(data, *args, **native_kwargs)
 
 def _fl_table(data=None, *args, **kwargs):
-    if _fl_render_html_table(data, hide_index=False):
+    try:
+        frame = data.data if isinstance(data, _PandasStyler) else data
+        rows, cols = frame.shape if isinstance(frame, pd.DataFrame) else (0, 0)
+    except Exception:
+        rows, cols = (0, 0)
+    if rows <= 60 and cols <= 12 and _fl_render_html_table(data, hide_index=False):
         return None
     return _FL_ORIGINAL_TABLE(data, *args, **kwargs)
 
@@ -2269,197 +2280,6 @@ html, body, [data-testid="stAppViewContainer"] { background:#071326 !important; 
 @media (prefers-reduced-motion:reduce) {
   [data-testid="stAppViewContainer"]::before,[data-testid="stAppViewContainer"]::after,[data-testid="stAppViewContainer"] > .main::before {animation:none!important;}
 }
-
-/* =========================================================
-   FINLIFE UI/UX REFINEMENT — consistent, readable, lightweight
-   ========================================================= */
-:root {
-  --fl-surface: rgba(17, 31, 59, .94);
-  --fl-surface-soft: rgba(22, 40, 73, .78);
-  --fl-line: rgba(117, 153, 211, .28);
-  --fl-line-strong: rgba(105, 220, 255, .42);
-  --fl-copy: #edf4ff;
-  --fl-copy-muted: #b6c8e5;
-  --fl-accent: #63d8ef;
-  --fl-accent-2: #8b79ff;
-}
-[data-testid="stMainBlockContainer"] {
-  max-width: 1440px;
-  padding-top: 1.65rem;
-  padding-bottom: 3rem;
-}
-.stApp .section-head {
-  display:flex;
-  align-items:center;
-  gap:12px;
-  font-size:clamp(1.35rem,2vw,1.8rem);
-  line-height:1.3;
-  letter-spacing:-.025em;
-  margin: 4px 0 6px;
-}
-.stApp .section-head::before {
-  content:"";
-  display:block;
-  width:5px;
-  min-width:5px;
-  height:29px;
-  border-radius:8px;
-  background:linear-gradient(180deg,#6ce6f4,#8278ff);
-  box-shadow:0 0 14px rgba(99,216,239,.22);
-}
-.stApp .section-desc {
-  color:var(--fl-copy-muted)!important;
-  font-size:.91rem;
-  line-height:1.65;
-  max-width:980px;
-  margin:0 0 1.25rem;
-}
-.stApp h1 {font-size:clamp(1.7rem,2.5vw,2.25rem)!important;letter-spacing:-.035em;}
-.stApp h2 {font-size:clamp(1.35rem,2vw,1.7rem)!important;letter-spacing:-.025em;}
-.stApp h3 {font-size:1.13rem!important;letter-spacing:-.012em;}
-.stApp h4 {font-size:1rem!important;}
-.stApp [data-testid="stCaptionContainer"] p {color:#b9cbe7!important;font-size:.82rem;line-height:1.55;}
-.stApp [data-testid="stMetric"] {
-  min-height:112px;
-  padding:16px 17px;
-  background:linear-gradient(145deg,rgba(25,44,81,.96),rgba(13,27,54,.96))!important;
-  border:1px solid var(--fl-line)!important;
-  border-radius:16px!important;
-  box-shadow:0 7px 20px rgba(0,0,0,.13)!important;
-}
-.stApp [data-testid="stMetricLabel"] p {font-size:.78rem!important;color:#bdcde7!important;font-weight:650!important;}
-.stApp [data-testid="stMetricValue"] {font-size:clamp(1.25rem,2vw,1.8rem)!important;color:#f6f9ff!important;font-weight:800!important;}
-.stApp [data-testid="stMetricDelta"] {font-size:.78rem!important;}
-.stApp [data-testid="stForm"], .stApp [data-testid="stExpander"] {
-  border:1px solid var(--fl-line)!important;
-  border-radius:16px!important;
-  background:linear-gradient(145deg,rgba(19,35,67,.88),rgba(12,25,49,.9))!important;
-}
-.stApp [data-testid="stForm"] {padding:18px!important;}
-.stApp [data-testid="stExpander"] details summary {
-  padding:12px 15px!important;
-  font-weight:700!important;
-}
-.stApp [data-testid="stExpander"] details[open] summary {
-  border-bottom:1px solid rgba(117,153,211,.18);
-}
-.stApp [data-testid="stTextInput"] input,
-.stApp [data-testid="stNumberInput"] input,
-.stApp [data-testid="stTextArea"] textarea,
-.stApp [data-testid="stDateInput"] input,
-.stApp [data-testid="stSelectbox"] [data-baseweb="select"] > div,
-.stApp [data-testid="stMultiSelect"] [data-baseweb="select"] > div {
-  min-height:43px!important;
-  border:1px solid rgba(119,155,211,.42)!important;
-  border-radius:10px!important;
-  background:#101e3b!important;
-  color:#f4f8ff!important;
-  box-shadow:none!important;
-}
-.stApp [data-testid="stTextInput"] input:focus,
-.stApp [data-testid="stNumberInput"] input:focus,
-.stApp [data-testid="stTextArea"] textarea:focus {
-  border-color:#6bdcf1!important;
-  box-shadow:0 0 0 2px rgba(107,220,241,.12)!important;
-}
-.stApp input::placeholder,.stApp textarea::placeholder {color:#91a8cb!important;opacity:1!important;}
-.stApp [data-testid="stWidgetLabel"] p,
-.stApp [data-testid="stWidgetLabel"] label {color:#dce8fb!important;font-weight:650!important;font-size:.86rem!important;}
-.stApp .stButton>button,
-.stApp [data-testid="stFormSubmitButton"] button {
-  min-height:41px;
-  border-radius:11px!important;
-  font-weight:700!important;
-  transition:background-color .12s ease,border-color .12s ease;
-}
-.stApp .stButton>button[kind="primary"],
-.stApp [data-testid="stFormSubmitButton"] button[kind="primary"] {
-  background:linear-gradient(105deg,#6558dc,#287bdc)!important;
-  border:1px solid rgba(157,167,255,.72)!important;
-  color:#fff!important;
-}
-.stApp .stButton>button:not([kind="primary"]),
-.stApp [data-testid="stFormSubmitButton"] button:not([kind="primary"]) {
-  background:rgba(34,57,96,.82)!important;
-  border:1px solid rgba(117,153,211,.38)!important;
-  color:#edf4ff!important;
-}
-.stApp .stButton>button:hover,
-.stApp [data-testid="stFormSubmitButton"] button:hover {
-  border-color:#6bdcf1!important;
-  filter:brightness(1.08);
-}
-.stApp [data-testid="stTabs"] [role="tablist"] {
-  gap:6px;
-  border-bottom:1px solid var(--fl-line);
-}
-.stApp [data-testid="stTabs"] button[role="tab"] {
-  min-height:42px;
-  padding:8px 14px;
-  border-radius:10px 10px 0 0;
-  color:#c6d6ef!important;
-  font-weight:650;
-}
-.stApp [data-testid="stTabs"] button[aria-selected="true"] {
-  color:#fff!important;
-  background:rgba(73,111,178,.22)!important;
-  border-bottom:2px solid #69dff1!important;
-}
-.stApp [data-testid="stDataFrame"], .stApp [data-testid="stTable"] {
-  border:1px solid var(--fl-line)!important;
-  border-radius:13px!important;
-  overflow:hidden!important;
-  background:rgba(14,27,52,.72)!important;
-}
-.stApp [data-testid="stAlert"] {
-  border-radius:13px!important;
-  border:1px solid var(--fl-line)!important;
-  background:rgba(25,43,76,.88)!important;
-}
-.stApp hr {border-color:rgba(117,153,211,.22)!important;margin:1.25rem 0!important;}
-.stApp [data-testid="stSidebar"] {border-right:1px solid rgba(117,153,211,.25);}
-.stApp [data-testid="stSidebar"] [data-testid="stExpander"] {
-  background:rgba(20,37,70,.62)!important;
-  border:1px solid rgba(111,149,211,.28)!important;
-  border-radius:13px!important;
-  margin:7px 0!important;
-}
-.stApp [data-testid="stSidebar"] [data-testid="stExpander"] summary {
-  padding:10px 12px!important;
-  font-size:.82rem!important;
-  font-weight:800!important;
-}
-.stApp [data-testid="stSidebar"] [data-testid="stButton"] button {
-  min-height:39px!important;
-  font-size:.82rem!important;
-  border-radius:10px!important;
-  box-shadow:none!important;
-}
-.stApp .neon-card {
-  box-shadow:0 8px 22px rgba(0,0,0,.15)!important;
-}
-.stApp [data-testid="stHorizontalBlock"] {gap:1rem;}
-@media(max-width:900px) {
-  [data-testid="stMainBlockContainer"] {padding:1rem 1rem 2rem;}
-  .stApp [data-testid="stMetric"] {min-height:96px;padding:12px!important;}
-  .stApp [data-testid="stMetricValue"] {font-size:1.25rem!important;}
-}
-@media(prefers-reduced-motion:reduce) {
-  .stApp::before,.stApp::after,
-  .stApp [data-testid="stAppViewContainer"]::before,
-  .profile-access-hero,.profile-access-hero * {
-    animation:none!important;
-    transition:none!important;
-  }
-}
-/* Keep the UI visually responsive: disable expensive ambient full-screen motion. */
-@media(min-width:1px) {
-  .stApp::before,.stApp::after,
-  .stApp [data-testid="stAppViewContainer"]::before {
-    animation:none!important;
-  }
-}
-
 </style>
 """, unsafe_allow_html=True)
 
@@ -2529,77 +2349,85 @@ LOCAL_DB_PATH = os.path.abspath(
 )
 
 
-def _sanitize_neon_pooler_url(database_url: str) -> str:
-    """Remove unsupported search_path startup options from Neon pooled URLs."""
-    from urllib.parse import urlsplit, urlunsplit, parse_qsl, urlencode
-
-    try:
-        parts = urlsplit(str(database_url).strip())
-        query_items = parse_qsl(parts.query, keep_blank_values=True)
-        cleaned_items = []
-        removed = False
-        for key, value in query_items:
-            if key.lower() == "options" and "search_path" in value.lower():
-                removed = True
-                continue
-            cleaned_items.append((key, value))
-        if not removed:
-            return database_url
-        return urlunsplit((
-            parts.scheme, parts.netloc, parts.path,
-            urlencode(cleaned_items, doseq=True), parts.fragment
-        ))
-    except Exception:
-        # Preserve unfamiliar connection-string formats rather than corrupt them.
-        return database_url
-
-
 @st.cache_resource(show_spinner=False)
-def _get_neon_connection_pool(database_url: str):
-    """One shared, bounded PostgreSQL pool per Streamlit app process."""
+def _get_neon_pool(database_url):
+    """Create one reusable, thread-safe PostgreSQL connection pool per Neon URL."""
     try:
-        from psycopg_pool import ConnectionPool
         from psycopg.rows import dict_row
+        from psycopg_pool import ConnectionPool
     except ImportError as exc:
         raise RuntimeError(
             "Thiếu psycopg hoặc psycopg-pool. Hãy kiểm tra requirements.txt và triển khai lại."
         ) from exc
+    # Neon transaction poolers reject search_path when sent as a libpq startup
+    # option. Set it once when each physical connection enters the pool instead.
+    def configure_connection(conn):
+        conn.execute("SET search_path TO public")
+        conn.commit()
 
-    # Small pool prevents connection storms on Streamlit reruns while allowing
-    # a few simultaneous users. Neon pooled connection strings are preferred.
-    # Neon transaction poolers reject search_path in startup options.
-    # Keep SSL and all unrelated connection parameters unchanged.
-    pool_conninfo = _sanitize_neon_pooler_url(database_url)
-    pool = ConnectionPool(
-        conninfo=pool_conninfo,
-        min_size=1,
-        max_size=4,
+    # Keep the pool bounded; reuse idle connections to avoid repeated TLS/auth
+    # handshakes during normal navigation. Neon Free may still cold-start after
+    # its own autosuspend window.
+    return ConnectionPool(
+        conninfo=database_url,
+        min_size=0,
+        max_size=5,
         timeout=30,
-        max_idle=300,
-        kwargs={"row_factory": dict_row, "connect_timeout": 20},
+        max_idle=180,
+        max_lifetime=1800,
+        reconnect_timeout=30,
+        configure=configure_connection,
+        kwargs={
+            "row_factory": dict_row,
+            "connect_timeout": 20,
+            "keepalives": 1,
+            "keepalives_idle": 30,
+            "keepalives_interval": 10,
+            "keepalives_count": 3,
+        },
         open=True,
     )
-    return pool
+
+
+def _reset_neon_pool():
+    """Close and discard the cached pool so an Admin retry can reconnect cleanly."""
+    try:
+        pool = _get_neon_pool(DATABASE_URL)
+        pool.close(timeout=2)
+    except Exception:
+        pass
+    try:
+        _get_neon_pool.clear()
+    except Exception:
+        pass
 
 
 def db_connection():
-    """Use a shared Neon pool; retain Turso/SQLite behavior unchanged."""
+    """Use pooled Neon connections; retain Turso and local SQLite compatibility."""
     if USE_NEON:
-        try:
-            pool = _get_neon_connection_pool(DATABASE_URL)
-            return pool.getconn(timeout=30)
-        except Exception as exc:
-            raise RuntimeError(
-                "Không lấy được kết nối Neon. Hãy kiểm tra DATABASE_URL, trạng thái project "
-                "và giới hạn kết nối. Chi tiết: " + str(exc)
-            ) from exc
+        last_error = None
+        # One short retry helps when Neon Free is waking from autosuspend.
+        for attempt in range(2):
+            try:
+                pool = _get_neon_pool(DATABASE_URL)
+                return pool.getconn(timeout=30)
+            except Exception as exc:
+                last_error = exc
+                if attempt == 0:
+                    import time as _time
+                    _time.sleep(1.0)
+        raise RuntimeError(
+            "Không lấy được kết nối từ Neon sau khi chờ tối đa 30 giây. "
+            "Hãy kiểm tra Neon có đang Active, DATABASE_URL có đúng và project còn hạn mức. "
+            "Chi tiết: " + str(last_error)[:240]
+        ) from last_error
 
     if USE_TURSO:
         try:
             import turso_serverless
         except ImportError as exc:
             raise RuntimeError(
-                "Chưa cài turso-serverless. Hãy kiểm tra requirements.txt và triển khai lại ứng dụng."
+                "Chưa cài turso-serverless. Hãy kiểm tra requirements.txt và triển khai lại."
             ) from exc
         try:
             return turso_serverless.connect(TURSO_DATABASE_URL, auth_token=TURSO_AUTH_TOKEN)
@@ -2616,23 +2444,21 @@ def db_connection():
     conn.row_factory = sqlite3.Row
     conn.execute("PRAGMA foreign_keys = ON")
     conn.execute("PRAGMA busy_timeout = 30000")
+    conn.execute("PRAGMA journal_mode = WAL")
+    conn.execute("PRAGMA synchronous = NORMAL")
     return conn
 
 
 def db_release(conn):
-    """Return pooled Neon connections; close ordinary SQLite/Turso connections."""
+    """Return Neon connections to the shared pool; close non-pooled connections."""
     if conn is None:
         return
     if USE_NEON:
         try:
-            _get_neon_connection_pool(DATABASE_URL).putconn(conn)
+            _get_neon_pool(DATABASE_URL).putconn(conn)
             return
         except Exception:
-            try:
-                conn.close()
-            except Exception:
-                pass
-            return
+            pass
     try:
         conn.close()
     except Exception:
@@ -2685,6 +2511,22 @@ def _decode_row(row, description=None):
     return item
 
 
+
+@st.cache_data(ttl=30, max_entries=768, show_spinner=False)
+def _cached_select_query(query, params_json, user_scope, backend_key, database_key):
+    """Cache read-only SELECT results briefly, partitioned by user and database."""
+    params = json.loads(params_json)
+    return db_execute(query, params, "all")
+
+
+def _clear_finlife_read_cache():
+    """Invalidate cached reads after any successful database mutation."""
+    try:
+        _cached_select_query.clear()
+    except Exception:
+        pass
+
+
 def db_execute(query, params=None, fetch="none"):
     conn = db_connection()
     try:
@@ -2704,23 +2546,12 @@ def db_execute(query, params=None, fetch="none"):
             ]
         else:
             result = getattr(cur, "rowcount", 0)
-        # Read-only statements do not need COMMIT. Roll back their implicit
-        # read transaction before returning a pooled connection to Neon.
-        first_token = re.match(r"\s*([A-Za-z]+)", _normalise_sql(query))
-        statement_kind = first_token.group(1).upper() if first_token else ""
-        if statement_kind in {"SELECT", "SHOW", "EXPLAIN", "WITH"}:
-            try:
-                conn.rollback()
-            except Exception:
-                pass
-        else:
+        command_match = re.match(r"\s*(INSERT|UPDATE|DELETE|REPLACE|CREATE|ALTER|DROP|TRUNCATE)\b", str(query), flags=re.IGNORECASE)
+        if command_match:
             conn.commit()
-            # Any successful write invalidates short-lived SELECT results.
-            try:
-                _db_select_cached.clear()
-                _load_current_user_cached.clear()
-            except Exception:
-                pass
+            _clear_finlife_read_cache()
+        # Read-only statements do not need an explicit commit. psycopg-pool
+        # resets/rolls back the read transaction when the connection is returned.
         return result
     except Exception:
         try:
@@ -2732,11 +2563,7 @@ def db_execute(query, params=None, fetch="none"):
         db_release(conn)
 
 
-@st.cache_data(ttl=8, show_spinner=False)
-def _db_select_cached(table, columns, filters_json, order_json, limit, owner_uid, backend_key):
-    """Cache read-only rows briefly per owner to avoid repeated Neon round-trips on reruns."""
-    filters = json.loads(filters_json) if filters_json else []
-    order = json.loads(order_json) if order_json else None
+def db_select(table, columns="*", filters=None, order=None, limit=500):
     if table not in ALLOWED_TABLES:
         raise ValueError("Bảng dữ liệu không được phép.")
     if columns == "*":
@@ -2749,11 +2576,9 @@ def _db_select_cached(table, columns, filters_json, order_json, limit, owner_uid
     query = f'SELECT {select_sql} FROM "{table}"'
     clauses, values = [], []
     if table in PERSONAL_TABLES:
-        if not owner_uid:
-            raise PermissionError("Phiên đăng nhập không hợp lệ.")
         clauses.append("user_id = ?")
-        values.append(owner_uid)
-    for method, args in filters:
+        values.append(require_authenticated_user())
+    for method, args in (filters or []):
         if method != "eq" or len(args) != 2:
             raise ValueError("Bộ lọc chỉ hỗ trợ phép so sánh bằng.")
         col, value = args
@@ -2770,20 +2595,12 @@ def _db_select_cached(table, columns, filters_json, order_json, limit, owner_uid
         query += f' ORDER BY "{col}" {"DESC" if desc else "ASC"}'
     query += " LIMIT ?"
     values.append(max(1, min(int(limit), 2000)))
-    return db_execute(query, values, "all")
-
-
-def db_select(table, columns="*", filters=None, order=None, limit=500):
-    if table not in ALLOWED_TABLES:
-        raise ValueError("Bảng dữ liệu không được phép.")
-    owner_uid = require_authenticated_user() if table in PERSONAL_TABLES else ""
-    # JSON makes nested filter values hashable and preserves their exact meaning.
-    filters_json = json.dumps(filters or [], ensure_ascii=False, sort_keys=True, default=str)
-    order_json = json.dumps(order, ensure_ascii=False, sort_keys=True, default=str) if order else ""
-    return _db_select_cached(
-        table, columns, filters_json, order_json,
-        max(1, min(int(limit), 2000)), str(owner_uid or ""), DB_BACKEND
-    )
+    # Explicit user scope is part of the cache key. This prevents a result read
+    # for one FINLIFE profile from being reused for another profile.
+    user_scope = str(st.session_state.get("user_id") or "__anonymous__")
+    database_key = DATABASE_URL or TURSO_DATABASE_URL or LOCAL_DB_PATH
+    params_json = json.dumps(values, ensure_ascii=False, default=str)
+    return _cached_select_query(query, params_json, user_scope, DB_BACKEND, database_key)
 
 
 def db_insert(table, payload):
@@ -2862,17 +2679,6 @@ def heading(title, desc=""):
     st.markdown(f'<div class="section-head">{title}</div>', unsafe_allow_html=True)
     if desc:
         st.markdown(f'<div class="section-desc">{desc}</div>', unsafe_allow_html=True)
-
-def render_finance_illustration(asset_name, caption=""):
-    """Render a bundled, optimized illustration without any external network request."""
-    asset_path = os.path.join(os.path.dirname(os.path.abspath(__file__)), "assets", "illustrations", f"{asset_name}.webp")
-    if os.path.isfile(asset_path):
-        image_col, text_col = st.columns([1, 3.2], vertical_alignment="center")
-        with image_col:
-            st.image(asset_path, width=190)
-        if caption:
-            with text_col:
-                st.markdown(f'<div class="section-desc" style="padding:12px 0">{html.escape(caption)}</div>', unsafe_allow_html=True)
 
 def metrics(items):
     cols = st.columns(len(items))
@@ -3705,11 +3511,23 @@ CREATE INDEX IF NOT EXISTS idx_admin_audit_created ON admin_audit_logs(created_a
 
 
 def initialize_database_schema():
-    """Create FINLIFE tables in Neon PostgreSQL, Turso, or local SQLite."""
+    """Create FINLIFE tables in the active backend, explicitly using PostgreSQL public schema."""
     conn = db_connection()
     try:
         if DB_BACKEND == "sqlite":
             conn.execute("PRAGMA journal_mode = WAL")
+        elif DB_BACKEND == "neon":
+            # Neon roles may have a different default search_path. Pin all FINLIFE
+            # tables to public so CREATE TABLE and later SELECT use the same schema.
+            conn.execute("CREATE SCHEMA IF NOT EXISTS public")
+            conn.execute("SET search_path TO public")
+            conn.execute(_adapt_schema_sql("""CREATE TABLE IF NOT EXISTS public.users (
+                id TEXT PRIMARY KEY DEFAULT (replace(gen_random_uuid()::text, '-', '')),
+                email TEXT NOT NULL UNIQUE,
+                password_hash TEXT NOT NULL,
+                display_name TEXT NOT NULL DEFAULT '',
+                created_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
+            )"""))
         for statement in SQLITE_SCHEMA_SQL.split(";"):
             statement = statement.strip()
             if statement:
@@ -3843,8 +3661,8 @@ def ensure_budgets_table():
 
 
 @st.cache_resource(show_spinner=False)
-def _ensure_database_schema_cached(backend_key, database_fingerprint):
-    """Run schema setup/migrations once per configured database per app process."""
+def _ensure_schema_cached(backend_key, database_key):
+    """Initialize schema once per configured backend/database, not on every rerun."""
     initialize_database_schema()
     migrate_local_sqlite_to_neon_once()
     ensure_budgets_table()
@@ -3852,23 +3670,11 @@ def _ensure_database_schema_cached(backend_key, database_fingerprint):
     return True
 
 
-def _database_cache_fingerprint():
-    # Hash only; never place credentials or the full connection URL in cache keys/logs.
-    identity = DATABASE_URL if USE_NEON else (TURSO_DATABASE_URL if USE_TURSO else LOCAL_DB_PATH)
-    return hashlib.sha256(str(identity).encode("utf-8")).hexdigest()
-
-
 def ensure_database_schema_once():
-    """Initialize schema once for this exact backend/database configuration."""
-    return _ensure_database_schema_cached(DB_BACKEND, _database_cache_fingerprint())
-
-
-@st.cache_data(ttl=30, show_spinner=False)
-def _load_current_user_cached(user_id, backend_key, database_fingerprint):
-    return db_execute(
-        "SELECT id,display_name FROM users WHERE id=%s",
-        [user_id], "one"
-    )
+    # Including backend and database identity prevents a cached SQLite success from
+    # being reused after switching to Neon (or to another Neon project).
+    database_key = DATABASE_URL or TURSO_DATABASE_URL or LOCAL_DB_PATH
+    return _ensure_schema_cached(DB_BACKEND, database_key)
 
 # =========================================================
 # PERSONAL PROFILE ACCESS (NO REGULAR EMAIL/PASSWORD LOGIN)
@@ -3915,18 +3721,14 @@ def profile_access_screen():
                     configured_admin_password = _read_secret("ADMIN_PASSWORD")
                     if not configured_admin_password:
                         st.error("Chưa cấu hình ADMIN_PASSWORD. Hãy thêm ADMIN_PASSWORD trong Streamlit Cloud → App settings → Secrets.")
-                    elif secrets.compare_digest(str(admin_password), str(configured_admin_password)):
+                    elif secrets.compare_digest(str(admin_password).strip(), str(configured_admin_password).strip()):
+                        # Authenticate locally from Streamlit Secrets first. Do not make
+                        # the login button wait for Neon or an audit INSERT to complete.
                         st.session_state["is_admin"] = True
-                        try:
-                            db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thành công"])
-                        except Exception:
-                            pass
+                        st.session_state["admin_login_at"] = datetime.utcnow().isoformat(timespec="seconds")
                         st.rerun()
                     else:
-                        try:
-                            db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng nhập thất bại"])
-                        except Exception:
-                            pass
+                        # Failed-login feedback must also be independent of database health.
                         st.error("Mật khẩu Admin không chính xác.")
             elif mode=="Tạo hồ sơ mới":
                 with st.form("create_personal_profile_form"):
@@ -3960,16 +3762,19 @@ def profile_access_screen():
             st.markdown('<div class="profile-small-note">💡 <b>Mẹo:</b> Sau khi tạo hồ sơ, hãy sao chép mã được cấp và lưu ở nơi an toàn. Nếu đang ở trong hồ sơ nhưng mất mã, bạn có thể cấp lại mã trong thanh bên.</div>',unsafe_allow_html=True)
 
 
-@st.cache_data(ttl=15, show_spinner=False)
-def _admin_query_cached(query, params_tuple, fetch="all"):
-    """Short-lived cache for read-only admin aggregates and lists."""
-    return db_execute(query, list(params_tuple), fetch=fetch)
-
+@st.cache_data(ttl=45, max_entries=256, show_spinner=False)
+def _cached_admin_read(query, params_json, fetch, backend_key, database_key):
+    params = json.loads(params_json)
+    return db_execute(query, params, fetch=fetch)
 
 def _admin_query(query, params=None, fetch="all"):
-    """Run an admin read-only query; cache briefly to avoid duplicate DB round trips."""
+    """Run and briefly cache read-only admin queries; never cache mutations."""
     try:
-        result = _admin_query_cached(str(query), tuple(params or ()), fetch)
+        params_json = json.dumps(params or [], ensure_ascii=False, default=str)
+        result = _cached_admin_read(
+            str(query), params_json, fetch, DB_BACKEND,
+            DATABASE_URL or TURSO_DATABASE_URL or LOCAL_DB_PATH
+        )
         if fetch == "one":
             return result or {}
         return result or []
@@ -3985,26 +3790,134 @@ def _admin_count(table_name):
 
 def admin_dashboard():
     """Read-only administration console. Personal notes, access codes and transaction titles are not exposed."""
-    st.markdown("# 🛡️ FINLIFE ADMIN")
-    st.caption("Trung tâm quản trị • Thống kê tổng hợp • Chỉ đọc dữ liệu nghiệp vụ")
+
+    # Admin-only visual refresh: Aurora fintech style, without changing admin logic.
+    st.markdown("""
+    <style>
+    /* Admin page visual layer */
+    .stApp:has(.finlife-admin-shell) [data-testid="stMainBlockContainer"] {
+        max-width: 100% !important;
+        padding-top: 1.2rem !important;
+    }
+    .finlife-admin-shell {
+        position: relative;
+        overflow: hidden;
+        padding: 26px 30px;
+        margin: 0 0 22px 0;
+        border: 1px solid rgba(110, 190, 235, .28);
+        border-radius: 22px;
+        background:
+          radial-gradient(circle at 85% 18%, rgba(72, 194, 220, .22), transparent 28%),
+          radial-gradient(circle at 8% 100%, rgba(110, 100, 220, .20), transparent 35%),
+          linear-gradient(120deg, rgba(17, 43, 78, .96), rgba(9, 28, 51, .96));
+        box-shadow: 0 16px 42px rgba(0, 0, 0, .20);
+    }
+    .finlife-admin-kicker {
+        color: #85d9e8; font-size: .76rem; font-weight: 750;
+        letter-spacing: .13em; text-transform: uppercase; margin-bottom: 8px;
+    }
+    .finlife-admin-title {
+        color: #f1f7ff; font-size: clamp(1.55rem, 2.5vw, 2.25rem);
+        line-height: 1.15; font-weight: 850; margin: 0;
+    }
+    .finlife-admin-subtitle {
+        color: rgba(224, 239, 255, .76); font-size: .92rem;
+        margin-top: 9px; max-width: 760px;
+    }
+    .finlife-admin-chip {
+        display: inline-flex; align-items: center; gap: 7px;
+        margin-top: 16px; padding: 7px 12px; border-radius: 999px;
+        color: #c7f5ec; font-size: .76rem; font-weight: 700;
+        background: rgba(45, 180, 151, .13);
+        border: 1px solid rgba(100, 220, 190, .24);
+    }
+    [data-testid="stMetric"] {
+        padding: 16px 18px !important;
+        border-radius: 16px !important;
+        border: 1px solid rgba(112, 169, 220, .25) !important;
+        background: linear-gradient(145deg, rgba(26, 55, 91, .78), rgba(14, 34, 63, .84)) !important;
+        box-shadow: 0 8px 24px rgba(0,0,0,.12) !important;
+        min-height: 105px;
+    }
+    [data-testid="stMetricLabel"] { color: #c5d9ef !important; font-weight: 650 !important; }
+    [data-testid="stMetricValue"] { color: #f3f8ff !important; font-weight: 850 !important; }
+    [data-testid="stMetricDelta"] { font-weight: 700 !important; }
+    .stApp [data-testid="stSelectbox"] > label,
+    .stApp [data-testid="stTextInput"] > label { color: #d8e8fa !important; font-weight: 700 !important; }
+    .stApp [data-testid="stSelectbox"] div[data-baseweb="select"] > div {
+        border-radius: 11px !important;
+        border-color: rgba(132, 184, 225, .42) !important;
+        background: rgba(15, 34, 62, .78) !important;
+    }
+    .stApp [data-testid="stAlert"] { border-radius: 14px !important; }
+    .stApp [data-testid="stDataFrame"],
+    .stApp [data-testid="stTable"] {
+        border: 1px solid rgba(112, 169, 220, .22) !important;
+        border-radius: 14px !important;
+        overflow: hidden;
+    }
+    .stApp div[data-testid="stPlotlyChart"] {
+        padding: 10px 12px 4px 12px;
+        border: 1px solid rgba(112, 169, 220, .20);
+        border-radius: 16px;
+        background: rgba(13, 31, 57, .42);
+    }
+    .stApp h2, .stApp h3 { color: #eaf4ff !important; font-weight: 800 !important; }
+    .stApp [data-testid="stButton"] button,
+    .stApp [data-testid="stDownloadButton"] button {
+        border-radius: 11px !important;
+        font-weight: 700 !important;
+        transition: transform .16s ease, box-shadow .16s ease;
+    }
+    .stApp [data-testid="stButton"] button:hover,
+    .stApp [data-testid="stDownloadButton"] button:hover {
+        transform: translateY(-1px);
+        box-shadow: 0 7px 20px rgba(40, 170, 210, .18);
+    }
+    @media (max-width: 760px) {
+        .finlife-admin-shell { padding: 20px; border-radius: 17px; }
+        [data-testid="stMetric"] { padding: 12px !important; min-height: 90px; }
+    }
+    </style>
+    """, unsafe_allow_html=True)
+
+    st.markdown("""
+    <section class="finlife-admin-shell">
+      <div class="finlife-admin-kicker">FINLIFE · ADMIN CONSOLE</div>
+      <div class="finlife-admin-title">Trung tâm quản trị</div>
+      <div class="finlife-admin-subtitle">Theo dõi hoạt động, phân tích tài chính và kiểm tra sức khỏe hệ thống trong một không gian quản trị thống nhất.</div>
+      <div class="finlife-admin-chip">● Hệ thống quản trị · Chế độ chỉ đọc</div>
+    </section>
+    """, unsafe_allow_html=True)
+    st.caption("Thống kê tổng hợp • Chỉ đọc dữ liệu nghiệp vụ")
     top_left, top_right = st.columns([5, 1])
     with top_right:
         if st.button("Đăng xuất Admin", key="finlife_admin_logout", use_container_width=True):
-            try:
-                db_execute("INSERT INTO admin_audit_logs(action) VALUES (?)", ["Đăng xuất"])
-            except Exception:
-                pass
+            # Logout is local and must remain responsive even when Neon is unavailable.
             st.session_state.pop("is_admin", None)
+            st.session_state.pop("admin_login_at", None)
             st.rerun()
 
     try:
-        ensure_database_schema_once()
-        started = datetime.now()
-        db_execute("SELECT 1 AS ok", fetch="one")
-        db_latency_ms = (datetime.now() - started).total_seconds() * 1000
+        with st.spinner("Đã xác thực Admin. Đang kết nối cơ sở dữ liệu và tải bảng điều khiển..."):
+            ensure_database_schema_once()
+            started = datetime.now()
+            db_execute("SELECT 1 AS ok", fetch="one")
+            db_latency_ms = (datetime.now() - started).total_seconds() * 1000
     except Exception as exc:
-        st.error("Không thể kết nối cơ sở dữ liệu FINLIFE.")
-        st.caption(f"{type(exc).__name__}: {exc}")
+        st.error("FINLIFE ADMIN chưa kết nối được cơ sở dữ liệu.")
+        st.warning(
+            "Neon Free có thể đang khởi động lại sau thời gian không hoạt động. "
+            "Ứng dụng đã chờ kết nối và thử lại. Hãy thử kết nối lại sau vài giây."
+        )
+        st.caption(f"Chi tiết kỹ thuật: {type(exc).__name__}: {str(exc)[:300]}")
+        col_retry, col_help = st.columns([1, 3])
+        with col_retry:
+            if st.button("↻ Thử kết nối lại", key="admin_retry_neon", use_container_width=True):
+                _reset_neon_pool()
+                st.rerun()
+        with col_help:
+            st.caption("Nếu lỗi lặp lại, kiểm tra Neon Dashboard → Branch production → Compute có trạng thái Active và kiểm tra DATABASE_URL trong Streamlit Secrets.")
         return
 
     # Date filter shared by analytics sections: forward-looking window from today.
@@ -4052,183 +3965,273 @@ def admin_dashboard():
     k8.metric("Dòng tiền ròng", money(income_total-expense_total), delta=money(income_total-expense_total))
 
     admin_sections = ["📊 Tổng quan", "👥 Người dùng", "💰 Tài chính", "🧩 Tính năng", "🖥️ Hệ thống", "📁 Báo cáo", "🔐 Bảo mật"]
-    admin_section = st.selectbox(
-        "Khu vực quản trị",
-        admin_sections,
-        key="finlife_admin_section",
-    )
+    admin_section = st.selectbox("Khu vực quản trị", admin_sections, key="admin_section")
 
-    if admin_section == admin_sections[0]:
-        st.subheader("Xu hướng giao dịch")
-        trend = _admin_query("""SELECT date(transaction_date) AS ngay,
-            SUM(CASE WHEN kind='income' THEN amount ELSE 0 END) AS thu,
-            SUM(CASE WHEN kind='expense' THEN amount ELSE 0 END) AS chi,
-            COUNT(*) AS so_giao_dich
-            FROM transactions WHERE 1=1""" + date_clause + " GROUP BY date(transaction_date) ORDER BY ngay", date_params)
-        if trend:
-            trend_df = pd.DataFrame(trend)
-            trend_df["ngay"] = pd.to_datetime(trend_df["ngay"], errors="coerce")
-            st.plotly_chart(px.line(trend_df, x="ngay", y=["thu", "chi"], markers=True, title="Thu nhập và chi tiêu theo ngày"), use_container_width=True)
-            st.plotly_chart(px.bar(trend_df, x="ngay", y="so_giao_dich", title="Số giao dịch theo ngày"), use_container_width=True)
-        else:
-            st.info("Chưa có dữ liệu giao dịch trong khoảng thời gian đã chọn.")
-        c1,c2 = st.columns(2)
-        c1.metric("Mục tiêu tiết kiệm", _admin_count("goals"))
-        c2.metric("Thử thách tiết kiệm", _admin_count("saving_challenges"))
+    if admin_section == "📊 Tổng quan":
+            st.subheader("Xu hướng giao dịch")
+            trend = _admin_query("""SELECT date(transaction_date) AS ngay,
+                SUM(CASE WHEN kind='income' THEN amount ELSE 0 END) AS thu,
+                SUM(CASE WHEN kind='expense' THEN amount ELSE 0 END) AS chi,
+                COUNT(*) AS so_giao_dich
+                FROM transactions WHERE 1=1""" + date_clause + " GROUP BY date(transaction_date) ORDER BY ngay", date_params)
+            if trend:
+                trend_df = pd.DataFrame(trend)
+                trend_df["ngay"] = pd.to_datetime(trend_df["ngay"], errors="coerce")
+                st.plotly_chart(px.line(trend_df, x="ngay", y=["thu", "chi"], markers=True, title="Thu nhập và chi tiêu theo ngày"), use_container_width=True)
+                st.plotly_chart(px.bar(trend_df, x="ngay", y="so_giao_dich", title="Số giao dịch theo ngày"), use_container_width=True)
+            else:
+                st.info("Chưa có dữ liệu giao dịch trong khoảng thời gian đã chọn.")
+            c1,c2 = st.columns(2)
+            c1.metric("Mục tiêu tiết kiệm", _admin_count("goals"))
+            c2.metric("Thử thách tiết kiệm", _admin_count("saving_challenges"))
 
-    if admin_section == admin_sections[1]:
-        st.subheader("Quản lý và mức độ hoạt động tài khoản")
-        user_rows = _admin_query("""SELECT u.display_name AS ten_hien_thi, date(u.created_at) AS ngay_tao,
-            COUNT(DISTINCT t.id) AS so_giao_dich,
-            MAX(date(t.transaction_date)) AS giao_dich_gan_nhat
-            FROM users u LEFT JOIN transactions t ON t.user_id=u.id
-            GROUP BY u.id, u.display_name, u.created_at ORDER BY u.created_at DESC LIMIT 500""")
-        if user_rows:
-            users_df = pd.DataFrame(user_rows)
-            search_user = st.text_input("Tìm theo tên hiển thị", key="admin_user_search")
-            if search_user.strip():
-                users_df = users_df[users_df["ten_hien_thi"].fillna("").str.contains(search_user.strip(), case=False, na=False)]
-            st.caption("Chỉ hiển thị tên, ngày tạo và số liệu hoạt động; không hiển thị email, mã truy cập hoặc ghi chú cá nhân.")
-            st.dataframe(users_df, use_container_width=True, hide_index=True)
-        else:
-            st.info("Chưa có tài khoản để hiển thị.")
+    if admin_section == "👥 Người dùng":
+            st.subheader("Quản lý và mức độ hoạt động tài khoản")
+            user_rows = _admin_query("""SELECT u.display_name AS ten_hien_thi, date(u.created_at) AS ngay_tao,
+                COUNT(DISTINCT t.id) AS so_giao_dich,
+                MAX(date(t.transaction_date)) AS giao_dich_gan_nhat
+                FROM users u LEFT JOIN transactions t ON t.user_id=u.id
+                GROUP BY u.id, u.display_name, u.created_at ORDER BY u.created_at DESC LIMIT 500""")
+            if user_rows:
+                users_df = pd.DataFrame(user_rows)
+                search_user = st.text_input("Tìm theo tên hiển thị", key="admin_user_search")
+                if search_user.strip():
+                    users_df = users_df[users_df["ten_hien_thi"].fillna("").str.contains(search_user.strip(), case=False, na=False)]
+                st.caption("Chỉ hiển thị tên, ngày tạo và số liệu hoạt động; không hiển thị email, mã truy cập hoặc ghi chú cá nhân.")
+                st.dataframe(users_df, use_container_width=True, hide_index=True)
+            else:
+                st.info("Chưa có tài khoản để hiển thị.")
 
-    if admin_section == admin_sections[2]:
-        st.subheader("Phân tích thu – chi")
-        c1,c2 = st.columns(2)
-        c1.metric("Tổng thu trong kỳ", money(income_total))
-        c2.metric("Tổng chi trong kỳ", money(expense_total))
-        category_rows = _admin_query("""SELECT category AS danh_muc, kind AS loai, SUM(amount) AS tong_tien, COUNT(*) AS so_lan
-            FROM transactions WHERE 1=1""" + date_clause + " GROUP BY category, kind ORDER BY tong_tien DESC", date_params)
-        if category_rows:
-            category_df = pd.DataFrame(category_rows)
-            st.plotly_chart(px.bar(category_df, x="danh_muc", y="tong_tien", color="loai", barmode="group", title="Giá trị theo danh mục"), use_container_width=True)
-            st.dataframe(category_df, use_container_width=True, hide_index=True)
-        debt_row = _admin_query("SELECT COALESCE(SUM(current_balance),0) AS balance, COUNT(*) AS n FROM debt_accounts", fetch="one")
-        goal_row = _admin_query("SELECT COALESCE(SUM(target_amount),0) AS target, COALESCE(SUM(saved_amount),0) AS saved, COUNT(*) AS n FROM goals", fetch="one")
-        b1,b2,b3 = st.columns(3)
-        b1.metric("Dư nợ được ghi nhận", money(safe_float(debt_row.get("balance"))))
-        b2.metric("Tổng mục tiêu", int(goal_row.get("n") or 0))
-        b3.metric("Đã tích lũy cho mục tiêu", money(safe_float(goal_row.get("saved"))))
+    if admin_section == "💰 Tài chính":
+            st.subheader("Phân tích thu – chi")
+            c1,c2 = st.columns(2)
+            c1.metric("Tổng thu trong kỳ", money(income_total))
+            c2.metric("Tổng chi trong kỳ", money(expense_total))
+            category_rows = _admin_query("""SELECT category AS danh_muc, kind AS loai, SUM(amount) AS tong_tien, COUNT(*) AS so_lan
+                FROM transactions WHERE 1=1""" + date_clause + " GROUP BY category, kind ORDER BY tong_tien DESC", date_params)
+            if category_rows:
+                category_df = pd.DataFrame(category_rows)
+                st.plotly_chart(px.bar(category_df, x="danh_muc", y="tong_tien", color="loai", barmode="group", title="Giá trị theo danh mục"), use_container_width=True)
+                st.dataframe(category_df, use_container_width=True, hide_index=True)
+            debt_row = _admin_query("SELECT COALESCE(SUM(current_balance),0) AS balance, COUNT(*) AS n FROM debt_accounts", fetch="one")
+            goal_row = _admin_query("SELECT COALESCE(SUM(target_amount),0) AS target, COALESCE(SUM(saved_amount),0) AS saved, COUNT(*) AS n FROM goals", fetch="one")
+            b1,b2,b3 = st.columns(3)
+            b1.metric("Dư nợ được ghi nhận", money(safe_float(debt_row.get("balance"))))
+            b2.metric("Tổng mục tiêu", int(goal_row.get("n") or 0))
+            b3.metric("Đã tích lũy cho mục tiêu", money(safe_float(goal_row.get("saved"))))
 
-    if admin_section == admin_sections[3]:
-        st.subheader("Mức độ sử dụng các công cụ")
-        feature_tables = {
-            "Expense Tracker": ("transactions", "Giao dịch"),
-            "Ngân sách": ("budgets", "Ngân sách"),
-            "Dream Goals": ("goals", "Mục tiêu"),
-            "Freelancer Clients": ("freelancer_clients", "Khách hàng freelancer"),
-            "Freelancer Projects": ("freelancer_projects", "Dự án freelancer"),
-            "Financial Calendar": ("calendar_events", "Sự kiện lịch"),
-            "Saving Challenge": ("saving_challenges", "Thử thách tiết kiệm"),
-            "AI / Công cụ tài chính": ("tool_records", "Lượt lưu công cụ"),
-            "Debt Management": ("debt_accounts", "Hồ sơ khoản nợ"),
-            "Financial Habit Tracker": ("financial_habits", "Thói quen tài chính"),
-            "Habit Logs": ("habit_logs", "Lượt ghi nhận thói quen"),
-        }
-        feature_data = [{"Tính năng": label, "Số bản ghi": _admin_count(table)} for label, (table, _) in feature_tables.items()]
-        feature_df = pd.DataFrame(feature_data).sort_values("Số bản ghi", ascending=False)
-        st.plotly_chart(px.bar(feature_df, x="Tính năng", y="Số bản ghi", title="Mức độ sử dụng tính năng"), use_container_width=True)
-        st.dataframe(feature_df, use_container_width=True, hide_index=True)
-        st.caption("Số liệu là số bản ghi hiện có trong cơ sở dữ liệu, không phải số người dùng duy nhất.")
+    if admin_section == "🧩 Tính năng":
+            st.subheader("Mức độ sử dụng các công cụ")
+            feature_tables = {
+                "Expense Tracker": ("transactions", "Giao dịch"),
+                "Ngân sách": ("budgets", "Ngân sách"),
+                "Dream Goals": ("goals", "Mục tiêu"),
+                "Freelancer Clients": ("freelancer_clients", "Khách hàng freelancer"),
+                "Freelancer Projects": ("freelancer_projects", "Dự án freelancer"),
+                "Financial Calendar": ("calendar_events", "Sự kiện lịch"),
+                "Saving Challenge": ("saving_challenges", "Thử thách tiết kiệm"),
+                "AI / Công cụ tài chính": ("tool_records", "Lượt lưu công cụ"),
+                "Debt Management": ("debt_accounts", "Hồ sơ khoản nợ"),
+                "Financial Habit Tracker": ("financial_habits", "Thói quen tài chính"),
+                "Habit Logs": ("habit_logs", "Lượt ghi nhận thói quen"),
+            }
+            feature_data = [{"Tính năng": label, "Số bản ghi": _admin_count(table)} for label, (table, _) in feature_tables.items()]
+            feature_df = pd.DataFrame(feature_data).sort_values("Số bản ghi", ascending=False)
+            st.plotly_chart(px.bar(feature_df, x="Tính năng", y="Số bản ghi", title="Mức độ sử dụng tính năng"), use_container_width=True)
+            st.dataframe(feature_df, use_container_width=True, hide_index=True)
+            st.caption("Số liệu là số bản ghi hiện có trong cơ sở dữ liệu, không phải số người dùng duy nhất.")
 
-    if admin_section == admin_sections[4]:
-        st.subheader("Sức khỏe vận hành")
-        health1,health2,health3 = st.columns(3)
-        health1.metric("Database", "Kết nối tốt", delta="Online")
-        health2.metric("Độ trễ truy vấn", f"{db_latency_ms:.1f} ms")
-        health3.metric("Bản ghi giao dịch", f"{_admin_count('transactions'):,}")
-        table_names = ["users", "profiles", "transactions", "budgets", "goals", "calendar_events", "saving_challenges", "tool_records", "debt_accounts", "financial_habits", "habit_logs"]
-        table_health = pd.DataFrame([{"Bảng dữ liệu": name, "Số bản ghi": _admin_count(name), "Trạng thái": "Sẵn sàng"} for name in table_names])
-        st.dataframe(table_health, use_container_width=True, hide_index=True)
-        st.info("Streamlit Community Cloud không cung cấp đầy đủ chỉ số CPU/RAM hoặc uptime tiến trình qua app. Màn hình này chỉ báo cáo trạng thái truy vấn và dữ liệu mà ứng dụng có thể kiểm tra.")
+    if admin_section == "🖥️ Hệ thống":
+            st.subheader("Sức khỏe vận hành")
+            health1,health2,health3 = st.columns(3)
+            health1.metric("Database", "Kết nối tốt", delta="Online")
+            health2.metric("Độ trễ truy vấn", f"{db_latency_ms:.1f} ms")
+            health3.metric("Bản ghi giao dịch", f"{_admin_count('transactions'):,}")
+            table_names = ["users", "profiles", "transactions", "budgets", "goals", "calendar_events", "saving_challenges", "tool_records", "debt_accounts", "financial_habits", "habit_logs"]
+            table_health = pd.DataFrame([{"Bảng dữ liệu": name, "Số bản ghi": _admin_count(name), "Trạng thái": "Sẵn sàng"} for name in table_names])
+            st.dataframe(table_health, use_container_width=True, hide_index=True)
+            st.info("Streamlit Community Cloud không cung cấp đầy đủ chỉ số CPU/RAM hoặc uptime tiến trình qua app. Màn hình này chỉ báo cáo trạng thái truy vấn và dữ liệu mà ứng dụng có thể kiểm tra.")
 
-    if admin_section == admin_sections[5]:
-        st.subheader("Xuất báo cáo")
-        report_rows = _admin_query("""SELECT date(transaction_date) AS ngay, kind AS loai, category AS danh_muc,
-            SUM(amount) AS tong_tien, COUNT(*) AS so_giao_dich
-            FROM transactions WHERE 1=1""" + date_clause + " GROUP BY date(transaction_date), kind, category ORDER BY ngay DESC", date_params)
-        if report_rows:
-            report_df = pd.DataFrame(report_rows)
-            st.dataframe(report_df, use_container_width=True, hide_index=True)
-            st.download_button("⬇️ Tải báo cáo giao dịch (CSV)", report_df.to_csv(index=False).encode("utf-8-sig"), file_name=f"finlife_report_{today.isoformat()}.csv", mime="text/csv", use_container_width=True)
-        else:
-            st.info("Chưa có dữ liệu để xuất báo cáo.")
-        summary_df = pd.DataFrame([{"Chỉ số": "Tài khoản", "Giá trị": users_n}, {"Chỉ số": "Hồ sơ", "Giá trị": profiles_n}, {"Chỉ số": "Giao dịch trong kỳ", "Giá trị": int(tx_total or 0)}, {"Chỉ số": "Tổng thu", "Giá trị": income_total}, {"Chỉ số": "Tổng chi", "Giá trị": expense_total}, {"Chỉ số": "Dòng tiền ròng", "Giá trị": income_total-expense_total}])
-        st.download_button("⬇️ Tải báo cáo tổng quan (CSV)", summary_df.to_csv(index=False).encode("utf-8-sig"), file_name=f"finlife_summary_{today.isoformat()}.csv", mime="text/csv", use_container_width=True)
+    if admin_section == "📁 Báo cáo":
+            st.subheader("Xuất báo cáo")
+            report_rows = _admin_query("""SELECT date(transaction_date) AS ngay, kind AS loai, category AS danh_muc,
+                SUM(amount) AS tong_tien, COUNT(*) AS so_giao_dich
+                FROM transactions WHERE 1=1""" + date_clause + " GROUP BY date(transaction_date), kind, category ORDER BY ngay DESC", date_params)
+            if report_rows:
+                report_df = pd.DataFrame(report_rows)
+                st.dataframe(report_df, use_container_width=True, hide_index=True)
+                st.download_button("⬇️ Tải báo cáo giao dịch (CSV)", report_df.to_csv(index=False).encode("utf-8-sig"), file_name=f"finlife_report_{today.isoformat()}.csv", mime="text/csv", use_container_width=True)
+            else:
+                st.info("Chưa có dữ liệu để xuất báo cáo.")
+            summary_df = pd.DataFrame([{"Chỉ số": "Tài khoản", "Giá trị": users_n}, {"Chỉ số": "Hồ sơ", "Giá trị": profiles_n}, {"Chỉ số": "Giao dịch trong kỳ", "Giá trị": int(tx_total or 0)}, {"Chỉ số": "Tổng thu", "Giá trị": income_total}, {"Chỉ số": "Tổng chi", "Giá trị": expense_total}, {"Chỉ số": "Dòng tiền ròng", "Giá trị": income_total-expense_total}])
+            st.download_button("⬇️ Tải báo cáo tổng quan (CSV)", summary_df.to_csv(index=False).encode("utf-8-sig"), file_name=f"finlife_summary_{today.isoformat()}.csv", mime="text/csv", use_container_width=True)
 
-    if admin_section == admin_sections[6]:
-        st.subheader("Bảo mật và quyền riêng tư")
-        st.success("Admin đang ở chế độ chỉ đọc. Không có thao tác xóa, sửa hoặc xem mã truy cập hồ sơ.")
-        st.markdown("**Các giới hạn hiện tại**")
-        st.markdown("- Không hiển thị email, mã hồ sơ, mật khẩu băm hoặc ghi chú cá nhân.\n- Không hiển thị tiêu đề, nội dung ghi chú hoặc chứng từ giao dịch riêng lẻ.\n- Các báo cáo tài chính chỉ ở dạng tổng hợp theo thời gian và danh mục.\n- Nhật ký đăng nhập Admin chưa được lưu bền vững; có thể bổ sung bảng audit riêng ở giai đoạn tiếp theo.")
-        st.subheader("Nhật ký truy cập Admin")
-        audit_rows = _admin_query("SELECT action AS thao_tac, created_at AS thoi_gian FROM admin_audit_logs ORDER BY created_at DESC LIMIT 100")
-        if audit_rows:
-            st.dataframe(pd.DataFrame(audit_rows), use_container_width=True, hide_index=True)
-        else:
-            st.info("Chưa có nhật ký Admin.")
-        st.caption("Mật khẩu Admin được quản lý trong Streamlit Secrets bằng biến ADMIN_PASSWORD; không lưu mật khẩu mặc định trong mã nguồn.")
+    if admin_section == "🔐 Bảo mật":
+            st.subheader("Bảo mật và quyền riêng tư")
+            st.success("Admin đang ở chế độ chỉ đọc. Không có thao tác xóa, sửa hoặc xem mã truy cập hồ sơ.")
+            st.markdown("**Các giới hạn hiện tại**")
+            st.markdown("- Không hiển thị email, mã hồ sơ, mật khẩu băm hoặc ghi chú cá nhân.\n- Không hiển thị tiêu đề, nội dung ghi chú hoặc chứng từ giao dịch riêng lẻ.\n- Các báo cáo tài chính chỉ ở dạng tổng hợp theo thời gian và danh mục.\n- Nhật ký đăng nhập Admin chưa được lưu bền vững; có thể bổ sung bảng audit riêng ở giai đoạn tiếp theo.")
+            st.subheader("Nhật ký truy cập Admin")
+            audit_rows = _admin_query("SELECT action AS thao_tac, created_at AS thoi_gian FROM admin_audit_logs ORDER BY created_at DESC LIMIT 100")
+            if audit_rows:
+                st.dataframe(pd.DataFrame(audit_rows), use_container_width=True, hide_index=True)
+            else:
+                st.info("Chưa có nhật ký Admin.")
+            st.caption("Mật khẩu Admin được quản lý trong Streamlit Secrets bằng biến ADMIN_PASSWORD; không lưu mật khẩu mặc định trong mã nguồn.")
 
 
 
-# Admin session is independent of the regular personal-profile session.
+    if "authenticated" not in st.session_state:
+        st.session_state.authenticated = False
+
+    # Streamlit updates this timestamp on user interactions/reruns. Stored finance data
+    # lives in Turso and is not tied to this temporary browser session.
+    if st.session_state.get("authenticated"):
+        active_uid = str(st.session_state.get("user_id") or "")
+        session_uid = str(st.session_state.get("session_user_id") or "")
+        if not active_uid or active_uid != session_uid or login_session_expired():
+            clear_login_session()
+            st.session_state.authenticated = False
+            st.info("Phiên đăng nhập đã hết hạn do không hoạt động. Dữ liệu vẫn được lưu; hãy đăng nhập lại bằng mã hồ sơ.")
+            profile_access_screen()
+            st.stop()
+        st.session_state.last_activity_at = datetime.utcnow().isoformat(timespec="seconds")
+
+    if not st.session_state.authenticated:
+        profile_access_screen()
+        st.stop()
+
+    # Initialize and verify the database only after a profile has been opened.
+    try:
+        ensure_database_schema_once()
+        db_execute("SELECT 1 AS ok", fetch="one")
+    except Exception as e:
+        st.error("Không thể kết nối cơ sở dữ liệu cho hồ sơ hiện tại.")
+        st.caption("Kiểm tra App → Settings → Secrets. Để lưu dữ liệu lâu dài trên Streamlit Cloud, hãy khai báo DATABASE_URL của Neon. Nếu dùng Turso, cần cả TURSO_DATABASE_URL và TURSO_AUTH_TOKEN.")
+        st.caption(
+            "Backend hiện tại: " + {"neon": "Neon PostgreSQL", "turso": "Turso", "sqlite": "SQLite cục bộ"}.get(DB_BACKEND, DB_BACKEND)
+        )
+        st.code(f"{type(e).__name__}: {e}")
+        if st.button("Thử kết nối lại", key="retry_database_connection"):
+            st.rerun()
+        st.stop()
+
+    # Confirm that the profile still exists before loading private data.
+    try:
+        current_user = db_execute(
+            "SELECT id,display_name FROM users WHERE id=%s",
+            [st.session_state.user_id], "one"
+        )
+        if not current_user:
+            st.session_state.authenticated = False
+            st.rerun()
+        st.session_state.display_name = current_user.get("display_name") or st.session_state.get("display_name") or "Người dùng FINLIFE"
+    except Exception as exc:
+        st.session_state.authenticated = False
+        st.warning("Không mở được hồ sơ hiện tại. Vui lòng nhập lại mã hồ sơ.")
+        st.caption(f"Chi tiết kỹ thuật: {type(exc).__name__}: {exc}")
+        if st.button("Quay lại màn hình hồ sơ"):
+            st.rerun()
+        st.stop()
+
+
+# =========================================================
+# FINLIFE VIEWPORT / ADMIN LAYOUT FIX
+# Must execute BEFORE Admin routing (Admin calls st.stop()).
+# =========================================================
+st.markdown(r"""
+<style>
+/* Prevent page-level horizontal overflow without clipping vertical content. */
+html, body, #root, .stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"] {
+  width: 100% !important;
+  max-width: 100% !important;
+  min-width: 0 !important;
+  box-sizing: border-box !important;
+}
+html, body {
+  margin: 0 !important;
+  padding: 0 !important;
+  overflow-x: hidden !important;
+  background: #071326 !important;
+}
+#root, #root > div, .stApp,
+[data-testid="stAppViewContainer"] {
+  overflow-x: clip !important;
+}
+/* Use the full available viewport instead of a narrow centered content column. */
+[data-testid="stMainBlockContainer"],
+[data-testid="stMain"] > div,
+.stApp .block-container {
+  width: 100% !important;
+  max-width: none !important;
+  margin-left: auto !important;
+  margin-right: auto !important;
+  padding-left: clamp(18px, 2.4vw, 42px) !important;
+  padding-right: clamp(18px, 2.4vw, 42px) !important;
+  box-sizing: border-box !important;
+}
+/* Keep Streamlit's scrollable page behavior; do not constrain page height. */
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"] {
+  height: auto !important;
+  min-height: 100vh !important;
+  overflow-y: visible !important;
+}
+/* Correct the oversized Aurora pseudo-element that extended beyond the viewport. */
+html body::before {
+  inset: 0 !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  overflow: hidden !important;
+  pointer-events: none !important;
+}
+html body::after {
+  inset: 0 !important;
+  max-width: 100vw !important;
+  max-height: 100vh !important;
+  pointer-events: none !important;
+}
+/* Do not let decorative layers create a second horizontal scrollbar. */
+#root::before, #root::after,
+.stApp::before, .stApp::after,
+[data-testid="stAppViewContainer"]::before,
+[data-testid="stAppViewContainer"]::after {
+  max-width: 100vw !important;
+  pointer-events: none !important;
+}
+/* Keep tables independently scrollable if their columns need more width. */
+[data-testid="stDataFrame"],
+[data-testid="stTable"] {
+  max-width: 100% !important;
+}
+/* Responsive padding */
+@media (max-width: 760px) {
+  [data-testid="stMainBlockContainer"],
+  [data-testid="stMain"] > div,
+  .stApp .block-container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# Admin routing must run at module level, before the personal-profile gate.
+# Otherwise a successful Admin login is sent back to the profile access screen.
 if st.session_state.get("is_admin"):
     admin_dashboard()
     st.stop()
 
-
-if "authenticated" not in st.session_state:
-    st.session_state.authenticated = False
-
-# Streamlit updates this timestamp on user interactions/reruns. Stored finance data
-# lives in Turso and is not tied to this temporary browser session.
-if st.session_state.get("authenticated"):
-    active_uid = str(st.session_state.get("user_id") or "")
-    session_uid = str(st.session_state.get("session_user_id") or "")
-    if not active_uid or active_uid != session_uid or login_session_expired():
-        clear_login_session()
-        st.session_state.authenticated = False
-        st.info("Phiên đăng nhập đã hết hạn do không hoạt động. Dữ liệu vẫn được lưu; hãy đăng nhập lại bằng mã hồ sơ.")
-        profile_access_screen()
-        st.stop()
-    st.session_state.last_activity_at = datetime.utcnow().isoformat(timespec="seconds")
-
-if not st.session_state.authenticated:
+# Authentication boundary: do not render the personal sidebar or any private
+# navigation when no profile is active. Keep this at module level, before NAV_GROUPS.
+if not st.session_state.get("authenticated") or not st.session_state.get("user_id"):
+    st.session_state["authenticated"] = False
     profile_access_screen()
-    st.stop()
-
-# Initialize and verify the database only after a profile has been opened.
-try:
-    ensure_database_schema_once()
-except Exception as e:
-    st.error("Không thể kết nối cơ sở dữ liệu cho hồ sơ hiện tại.")
-    st.caption("Kiểm tra App → Settings → Secrets. Để lưu dữ liệu lâu dài trên Streamlit Cloud, hãy khai báo DATABASE_URL của Neon. Nếu dùng Turso, cần cả TURSO_DATABASE_URL và TURSO_AUTH_TOKEN.")
-    st.caption(
-        "Backend hiện tại: " + {"neon": "Neon PostgreSQL", "turso": "Turso", "sqlite": "SQLite cục bộ"}.get(DB_BACKEND, DB_BACKEND)
-    )
-    st.code(f"{type(e).__name__}: {e}")
-    if st.button("Thử kết nối lại", key="retry_database_connection"):
-        st.rerun()
-    st.stop()
-
-# Confirm that the profile still exists before loading private data.
-try:
-    # Use the UID already validated above; avoid direct session_state attribute access.
-    # This prevents KeyError if Streamlit restores a partial/stale browser session.
-    current_user = _load_current_user_cached(
-        active_uid, DB_BACKEND, _database_cache_fingerprint()
-    )
-    if not current_user:
-        st.session_state.authenticated = False
-        st.rerun()
-    st.session_state.display_name = current_user.get("display_name") or st.session_state.get("display_name") or "Người dùng FINLIFE"
-except Exception as exc:
-    st.session_state.authenticated = False
-    st.warning("Không mở được hồ sơ hiện tại. Vui lòng nhập lại mã hồ sơ.")
-    st.caption(f"Chi tiết kỹ thuật: {type(exc).__name__}: {exc}")
-    if st.button("Quay lại màn hình hồ sơ"):
-        st.rerun()
     st.stop()
 
 # =========================================================
@@ -4349,7 +4352,15 @@ with st.sidebar:
             except Exception as exc:
                 st.error(f"Không cấp lại được mã: {exc}")
 
-uid = st.session_state.user_id
+# Defensive authentication boundary: Streamlit can rerun this section after a
+# session reset or when the profile-access branch has not populated user_id.
+# Never access the attribute-style key directly before validating it.
+if not st.session_state.get("authenticated") or not st.session_state.get("user_id"):
+    st.session_state["authenticated"] = False
+    profile_access_screen()
+    st.stop()
+
+uid = str(st.session_state.get("user_id"))
 try:
     active_profile = load_active_profile(uid)
 except Exception as exc:
@@ -4562,7 +4573,6 @@ if page == "🧭 Kế hoạch tài chính tổng hợp":
 
 elif page == "🛟 Quỹ dự phòng & tài sản ròng":
     heading("Quỹ dự phòng & tài sản ròng", "Theo dõi số tiền dự phòng và bức tranh tài sản trừ nợ. Các số liệu ở đây là do bạn khai báo.")
-    render_finance_illustration("cashflow", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     assets = db_select("tool_records", filters=[("eq",("tool_key","net_worth_snapshot"))], order=("created_at",True), limit=1)
     latest = assets[0].get("payload",{}) if assets else {}
     c1,c2=st.columns(2)
@@ -4625,22 +4635,22 @@ elif page == "🔁 Thu chi định kỳ":
 # ANALYTICS ADVANCED — dashboard-only, read-only aggregation
 # Uses the active profile's existing user_id; no schema migration.
 # =========================================================
-def analytics_fetch_all(table, batch_size=1000):
-    """Fetch all rows for the authenticated profile in bounded pages."""
+@st.cache_data(ttl=60, max_entries=96, show_spinner=False)
+def _cached_analytics_rows(table, current_uid, backend_key, database_key, max_rows):
     if table not in PERSONAL_TABLES:
         raise PermissionError("Analytics chỉ được đọc các bảng dữ liệu cá nhân.")
+    return db_execute(
+        f'SELECT * FROM "{table}" WHERE user_id = ? ORDER BY id DESC LIMIT ?',
+        [current_uid, int(max_rows)], "all"
+    ) or []
+
+def analytics_fetch_all(table, batch_size=1000):
+    """Read a bounded recent window for analytics; avoids unbounded full-table scans."""
     current_uid = require_authenticated_user()
-    rows, offset = [], 0
-    while True:
-        batch = db_execute(
-            f'SELECT * FROM "{table}" WHERE user_id = ? ORDER BY id LIMIT ? OFFSET ?',
-            [current_uid, int(batch_size), int(offset)], "all"
-        ) or []
-        rows.extend(batch)
-        if len(batch) < batch_size:
-            break
-        offset += batch_size
-    return rows
+    return _cached_analytics_rows(
+        table, current_uid, DB_BACKEND, DATABASE_URL or TURSO_DATABASE_URL or LOCAL_DB_PATH,
+        min(max(int(batch_size) * 3, 1000), 5000)
+    )
 
 
 
@@ -4665,7 +4675,6 @@ if page == "🏠 Dashboard":
         '</div></div>',
         unsafe_allow_html=True,
     )
-    render_finance_illustration("dashboard_growth", "Theo dõi dòng tiền, tài sản và tiến độ tài chính trên cùng một nơi.")
     st.markdown("### Bắt đầu với FINANCELIFE")
     st.caption("Bạn không cần sử dụng tất cả chức năng cùng lúc. Hãy làm theo 3 bước dưới đây; hệ thống sẽ tự tổng hợp dữ liệu đã lưu để cập nhật các phần phân tích.")
     step_cols = st.columns(3)
@@ -4810,140 +4819,142 @@ if page == "🏠 Dashboard":
                     ("Chênh lệch lũy kế", money(all_income - all_expenses), "Tổng thu trừ tổng chi từ trước đến nay."),
                 ])
 
-        # ANALYTICS ADVANCED — integrated in Dashboard, no new database tables.
+        # ANALYTICS ADVANCED — explicitly opt-in because it aggregates multiple tables.
         st.markdown("---")
-        heading("Analytics Advanced", "Phân tích chuyên sâu từ dữ liệu đã lưu trong hồ sơ hiện tại. Số liệu được tổng hợp riêng theo tài khoản.")
-        with st.expander("Bộ lọc thời gian", expanded=False):
-            default_start = date.today().replace(day=1) - timedelta(days=365)
-            filter_cols = st.columns(2)
-            with filter_cols[0]:
-                analytics_start = fl_date_picker("Từ ngày", value=default_start, key="analytics_start_date")
-            with filter_cols[1]:
-                analytics_end = fl_date_picker("Đến ngày", value=date.today(), key="analytics_end_date")
-        if analytics_start > analytics_end:
-            st.warning("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.")
-        else:
-            with st.spinner("Đang tổng hợp dữ liệu hồ sơ..."):
-                a_tx_rows = analytics_fetch_all("transactions")
-                a_budget_rows = analytics_fetch_all("budgets")
-                a_goal_rows = analytics_fetch_all("goals")
-                a_debt_rows = analytics_fetch_all("debt_accounts")
-                a_tx = pd.DataFrame(a_tx_rows)
-            if not a_tx.empty:
-                a_tx["amount"] = pd.to_numeric(a_tx.get("amount"), errors="coerce").fillna(0)
-                a_tx["transaction_date"] = pd.to_datetime(a_tx.get("transaction_date"), errors="coerce")
-                a_tx = a_tx.dropna(subset=["transaction_date"])
-                a_tx = a_tx[(a_tx["transaction_date"].dt.date >= analytics_start) & (a_tx["transaction_date"].dt.date <= analytics_end)]
+        heading("Analytics Advanced", "Phân tích chuyên sâu chỉ tải khi bạn chủ động mở để Dashboard phản hồi nhanh hơn.")
+        show_advanced_analytics = st.checkbox("Mở phân tích chuyên sâu", value=False, key="show_advanced_analytics")
+        if show_advanced_analytics:
+            with st.expander("Bộ lọc thời gian", expanded=False):
+                    default_start = date.today().replace(day=1) - timedelta(days=365)
+                    filter_cols = st.columns(2)
+                    with filter_cols[0]:
+                        analytics_start = fl_date_picker("Từ ngày", value=default_start, key="analytics_start_date")
+                    with filter_cols[1]:
+                        analytics_end = fl_date_picker("Đến ngày", value=date.today(), key="analytics_end_date")
+            if analytics_start > analytics_end:
+                st.warning("Ngày bắt đầu phải nhỏ hơn hoặc bằng ngày kết thúc.")
             else:
-                a_tx = pd.DataFrame(columns=["transaction_date", "kind", "amount", "category", "title"])
-            a_income = float(a_tx.loc[a_tx.get("kind", pd.Series(dtype=str)) == "income", "amount"].sum()) if not a_tx.empty else 0.0
-            a_expense = float(a_tx.loc[a_tx.get("kind", pd.Series(dtype=str)) == "expense", "amount"].sum()) if not a_tx.empty else 0.0
-            a_net = a_income - a_expense
-            a_saving_rate = (a_net / a_income) if a_income > 0 else 0.0
-            a_spend_ratio = (a_expense / a_income) if a_income > 0 else 0.0
-            a_goal_target = sum(safe_float(g.get("target_amount")) for g in a_goal_rows)
-            a_goal_saved = sum(safe_float(g.get("saved_amount")) for g in a_goal_rows)
-            a_debt_total = sum(safe_float(d.get("remaining_balance", d.get("current_balance", d.get("balance", 0)))) for d in a_debt_rows)
-            a_budget_month = analytics_end.strftime("%Y-%m")
-            a_budgets = [b for b in a_budget_rows if str(b.get("budget_month", "")) == a_budget_month]
-            a_planned = sum(safe_float(b.get("planned_amount")) for b in a_budgets)
-            a_budget_cats = {str(b.get("category", "")) for b in a_budgets}
-            a_budget_actual = float(a_tx.loc[(a_tx.get("kind", pd.Series(dtype=str)) == "expense") & a_tx.get("category", pd.Series(dtype=str)).astype(str).isin(a_budget_cats), "amount"].sum()) if a_budgets and not a_tx.empty else 0.0
-            a_util = a_budget_actual / a_planned if a_planned > 0 else 0.0
-            k1,k2,k3,k4 = st.columns(4)
-            k1.metric("Tổng thu", money(a_income))
-            k2.metric("Tổng chi", money(a_expense))
-            k3.metric("Dòng tiền ròng", money(a_net), delta=f"{a_net:,.0f} đ")
-            k4.metric("Tỷ lệ tiết kiệm", f"{a_saving_rate:.1%}" if a_income > 0 else "Chưa đủ dữ liệu")
-            k5,k6,k7,k8 = st.columns(4)
-            k5.metric("Tỷ lệ chi tiêu", f"{a_spend_ratio:.1%}" if a_income > 0 else "Chưa đủ dữ liệu")
-            k6.metric("Ngân sách tháng cuối kỳ", money(a_planned))
-            k7.metric("Đã sử dụng ngân sách", f"{a_util:.1%}" if a_planned > 0 else "Chưa có ngân sách")
-            k8.metric("Tiến độ mục tiêu", f"{a_goal_saved/a_goal_target:.1%}" if a_goal_target > 0 else "Chưa có mục tiêu")
-            st.caption(f"Khoảng dữ liệu: {analytics_start:%d/%m/%Y} – {analytics_end:%d/%m/%Y} · {len(a_tx):,} giao dịch · Dữ liệu chỉ thuộc hồ sơ đang đăng nhập.")
+                with st.spinner("Đang tổng hợp dữ liệu hồ sơ..."):
+                    a_tx_rows = analytics_fetch_all("transactions")
+                    a_budget_rows = analytics_fetch_all("budgets")
+                    a_goal_rows = analytics_fetch_all("goals")
+                    a_debt_rows = analytics_fetch_all("debt_accounts")
+                    a_tx = pd.DataFrame(a_tx_rows)
+                if not a_tx.empty:
+                    a_tx["amount"] = pd.to_numeric(a_tx.get("amount"), errors="coerce").fillna(0)
+                    a_tx["transaction_date"] = pd.to_datetime(a_tx.get("transaction_date"), errors="coerce")
+                    a_tx = a_tx.dropna(subset=["transaction_date"])
+                    a_tx = a_tx[(a_tx["transaction_date"].dt.date >= analytics_start) & (a_tx["transaction_date"].dt.date <= analytics_end)]
+                else:
+                    a_tx = pd.DataFrame(columns=["transaction_date", "kind", "amount", "category", "title"])
+                a_income = float(a_tx.loc[a_tx.get("kind", pd.Series(dtype=str)) == "income", "amount"].sum()) if not a_tx.empty else 0.0
+                a_expense = float(a_tx.loc[a_tx.get("kind", pd.Series(dtype=str)) == "expense", "amount"].sum()) if not a_tx.empty else 0.0
+                a_net = a_income - a_expense
+                a_saving_rate = (a_net / a_income) if a_income > 0 else 0.0
+                a_spend_ratio = (a_expense / a_income) if a_income > 0 else 0.0
+                a_goal_target = sum(safe_float(g.get("target_amount")) for g in a_goal_rows)
+                a_goal_saved = sum(safe_float(g.get("saved_amount")) for g in a_goal_rows)
+                a_debt_total = sum(safe_float(d.get("remaining_balance", d.get("current_balance", d.get("balance", 0)))) for d in a_debt_rows)
+                a_budget_month = analytics_end.strftime("%Y-%m")
+                a_budgets = [b for b in a_budget_rows if str(b.get("budget_month", "")) == a_budget_month]
+                a_planned = sum(safe_float(b.get("planned_amount")) for b in a_budgets)
+                a_budget_cats = {str(b.get("category", "")) for b in a_budgets}
+                a_budget_actual = float(a_tx.loc[(a_tx.get("kind", pd.Series(dtype=str)) == "expense") & a_tx.get("category", pd.Series(dtype=str)).astype(str).isin(a_budget_cats), "amount"].sum()) if a_budgets and not a_tx.empty else 0.0
+                a_util = a_budget_actual / a_planned if a_planned > 0 else 0.0
+                k1,k2,k3,k4 = st.columns(4)
+                k1.metric("Tổng thu", money(a_income))
+                k2.metric("Tổng chi", money(a_expense))
+                k3.metric("Dòng tiền ròng", money(a_net), delta=f"{a_net:,.0f} đ")
+                k4.metric("Tỷ lệ tiết kiệm", f"{a_saving_rate:.1%}" if a_income > 0 else "Chưa đủ dữ liệu")
+                k5,k6,k7,k8 = st.columns(4)
+                k5.metric("Tỷ lệ chi tiêu", f"{a_spend_ratio:.1%}" if a_income > 0 else "Chưa đủ dữ liệu")
+                k6.metric("Ngân sách tháng cuối kỳ", money(a_planned))
+                k7.metric("Đã sử dụng ngân sách", f"{a_util:.1%}" if a_planned > 0 else "Chưa có ngân sách")
+                k8.metric("Tiến độ mục tiêu", f"{a_goal_saved/a_goal_target:.1%}" if a_goal_target > 0 else "Chưa có mục tiêu")
+                st.caption(f"Khoảng dữ liệu: {analytics_start:%d/%m/%Y} – {analytics_end:%d/%m/%Y} · {len(a_tx):,} giao dịch · Dữ liệu chỉ thuộc hồ sơ đang đăng nhập.")
 
-            left_a, right_a = st.columns(2)
-            if not a_tx.empty and "category" in a_tx.columns:
-                a_exp_cat = a_tx[a_tx["kind"] == "expense"].groupby("category", dropna=False, as_index=False)["amount"].sum().sort_values("amount", ascending=False)
-                a_exp_cat["category"] = a_exp_cat["category"].fillna("Chưa phân loại").astype(str)
-                with left_a:
-                    st.markdown("#### Cơ cấu chi tiêu")
-                    if not a_exp_cat.empty:
-                        fig_cat = px.pie(a_exp_cat, names="category", values="amount", hole=.55)
-                        st.plotly_chart(fig_cat, use_container_width=True)
-                    else: st.info("Chưa có giao dịch chi tiêu trong khoảng thời gian này.")
-                a_tx["month"] = a_tx["transaction_date"].dt.to_period("M").astype(str)
-                a_monthly = a_tx.pivot_table(index="month", columns="kind", values="amount", aggfunc="sum", fill_value=0).reset_index()
-                for col in ["income", "expense"]:
-                    if col not in a_monthly.columns: a_monthly[col] = 0.0
-                a_monthly = a_monthly.rename(columns={"month":"Tháng", "income":"Thu nhập", "expense":"Chi tiêu"})
-                with right_a:
-                    st.markdown("#### Xu hướng thu – chi")
-                    fig_month = px.bar(a_monthly, x="Tháng", y=["Thu nhập", "Chi tiêu"], barmode="group")
-                    st.plotly_chart(fig_month, use_container_width=True)
-            else:
-                a_exp_cat = pd.DataFrame(columns=["category", "amount"])
-                a_monthly = pd.DataFrame(columns=["Tháng", "Thu nhập", "Chi tiêu"])
-                st.info("Chưa có giao dịch hợp lệ để phân tích biểu đồ.")
+                left_a, right_a = st.columns(2)
+                if not a_tx.empty and "category" in a_tx.columns:
+                    a_exp_cat = a_tx[a_tx["kind"] == "expense"].groupby("category", dropna=False, as_index=False)["amount"].sum().sort_values("amount", ascending=False)
+                    a_exp_cat["category"] = a_exp_cat["category"].fillna("Chưa phân loại").astype(str)
+                    with left_a:
+                        st.markdown("#### Cơ cấu chi tiêu")
+                        if not a_exp_cat.empty:
+                            fig_cat = px.pie(a_exp_cat, names="category", values="amount", hole=.55)
+                            st.plotly_chart(fig_cat, use_container_width=True)
+                        else: st.info("Chưa có giao dịch chi tiêu trong khoảng thời gian này.")
+                    a_tx["month"] = a_tx["transaction_date"].dt.to_period("M").astype(str)
+                    a_monthly = a_tx.pivot_table(index="month", columns="kind", values="amount", aggfunc="sum", fill_value=0).reset_index()
+                    for col in ["income", "expense"]:
+                        if col not in a_monthly.columns: a_monthly[col] = 0.0
+                    a_monthly = a_monthly.rename(columns={"month":"Tháng", "income":"Thu nhập", "expense":"Chi tiêu"})
+                    with right_a:
+                        st.markdown("#### Xu hướng thu – chi")
+                        fig_month = px.bar(a_monthly, x="Tháng", y=["Thu nhập", "Chi tiêu"], barmode="group")
+                        st.plotly_chart(fig_month, use_container_width=True)
+                else:
+                    a_exp_cat = pd.DataFrame(columns=["category", "amount"])
+                    a_monthly = pd.DataFrame(columns=["Tháng", "Thu nhập", "Chi tiêu"])
+                    st.info("Chưa có giao dịch hợp lệ để phân tích biểu đồ.")
 
-            st.markdown("#### Phân tích ngân sách")
-            if a_planned > 0:
-                st.progress(min(max(a_util, 0.0), 1.0))
-                st.write(f"Đã chi {money(a_budget_actual)} / {money(a_planned)} · Còn lại {money(a_planned-a_budget_actual)}")
-                if a_util >= 1: st.error("Bạn đã sử dụng hết hoặc vượt ngân sách.")
-                elif a_util >= .9: st.warning("Bạn đã sử dụng ít nhất 90% ngân sách.")
-                elif a_util >= .7: st.info("Bạn đã sử dụng ít nhất 70% ngân sách.")
-            else:
-                st.caption("Chưa có ngân sách cho tháng kết thúc trong bộ lọc.")
+                st.markdown("#### Phân tích ngân sách")
+                if a_planned > 0:
+                    st.progress(min(max(a_util, 0.0), 1.0))
+                    st.write(f"Đã chi {money(a_budget_actual)} / {money(a_planned)} · Còn lại {money(a_planned-a_budget_actual)}")
+                    if a_util >= 1: st.error("Bạn đã sử dụng hết hoặc vượt ngân sách.")
+                    elif a_util >= .9: st.warning("Bạn đã sử dụng ít nhất 90% ngân sách.")
+                    elif a_util >= .7: st.info("Bạn đã sử dụng ít nhất 70% ngân sách.")
+                else:
+                    st.caption("Chưa có ngân sách cho tháng kết thúc trong bộ lọc.")
 
-            st.markdown("#### Tài sản, nợ và mục tiêu")
-            w1,w2,w3 = st.columns(3)
-            w1.metric("Tiết kiệm khai báo trong hồ sơ", money(profile_savings), help="Số dư do người dùng khai báo; không phải tổng tài sản được hệ thống tự xác minh.")
-            w2.metric("Dư nợ theo dữ liệu khoản nợ", money(a_debt_total), help="Tổng từ các trường số dư khoản nợ có sẵn.")
-            w3.metric("Tiến độ mục tiêu", f"{a_goal_saved/a_goal_target:.1%}" if a_goal_target > 0 else "Chưa có mục tiêu")
-            if a_goal_rows:
-                goal_view = pd.DataFrame([{"Mục tiêu":g.get("title", "Mục tiêu"), "Đã tiết kiệm":safe_float(g.get("saved_amount")), "Mục tiêu":safe_float(g.get("target_amount")), "Tiến độ":(safe_float(g.get("saved_amount"))/safe_float(g.get("target_amount")) if safe_float(g.get("target_amount"))>0 else 0)} for g in a_goal_rows])
-                st.dataframe(goal_view.style.format({"Đã tiết kiệm":"{:,.0f} đ", "Mục tiêu":"{:,.0f} đ", "Tiến độ":"{:.1%}"}), use_container_width=True, hide_index=True)
+                st.markdown("#### Tài sản, nợ và mục tiêu")
+                w1,w2,w3 = st.columns(3)
+                w1.metric("Tiết kiệm khai báo trong hồ sơ", money(profile_savings), help="Số dư do người dùng khai báo; không phải tổng tài sản được hệ thống tự xác minh.")
+                w2.metric("Dư nợ theo dữ liệu khoản nợ", money(a_debt_total), help="Tổng từ các trường số dư khoản nợ có sẵn.")
+                w3.metric("Tiến độ mục tiêu", f"{a_goal_saved/a_goal_target:.1%}" if a_goal_target > 0 else "Chưa có mục tiêu")
+                if a_goal_rows:
+                    goal_view = pd.DataFrame([{"Mục tiêu":g.get("title", "Mục tiêu"), "Đã tiết kiệm":safe_float(g.get("saved_amount")), "Mục tiêu":safe_float(g.get("target_amount")), "Tiến độ":(safe_float(g.get("saved_amount"))/safe_float(g.get("target_amount")) if safe_float(g.get("target_amount"))>0 else 0)} for g in a_goal_rows])
+                    st.dataframe(goal_view.style.format({"Đã tiết kiệm":"{:,.0f} đ", "Mục tiêu":"{:,.0f} đ", "Tiến độ":"{:.1%}"}), use_container_width=True, hide_index=True)
 
-            st.markdown("#### Dự báo dòng tiền 30 / 60 / 90 ngày")
-            if not a_tx.empty:
-                recent_cutoff = pd.Timestamp.today().normalize() - pd.Timedelta(days=90)
-                recent_tx = a_tx[a_tx["transaction_date"] >= recent_cutoff].copy()
-                if not recent_tx.empty:
-                    recent_tx["month"] = recent_tx["transaction_date"].dt.to_period("M").astype(str)
-                    monthly_recent = recent_tx.pivot_table(index="month", columns="kind", values="amount", aggfunc="sum", fill_value=0)
-                    forecast_income = float(monthly_recent["income"].mean()) if "income" in monthly_recent else 0.0
-                    forecast_expense = float(monthly_recent["expense"].mean()) if "expense" in monthly_recent else 0.0
-                    forecast_source = "Trung bình các tháng có giao dịch trong 90 ngày gần đây"
+                st.markdown("#### Dự báo dòng tiền 30 / 60 / 90 ngày")
+                if not a_tx.empty:
+                    recent_cutoff = pd.Timestamp.today().normalize() - pd.Timedelta(days=90)
+                    recent_tx = a_tx[a_tx["transaction_date"] >= recent_cutoff].copy()
+                    if not recent_tx.empty:
+                        recent_tx["month"] = recent_tx["transaction_date"].dt.to_period("M").astype(str)
+                        monthly_recent = recent_tx.pivot_table(index="month", columns="kind", values="amount", aggfunc="sum", fill_value=0)
+                        forecast_income = float(monthly_recent["income"].mean()) if "income" in monthly_recent else 0.0
+                        forecast_expense = float(monthly_recent["expense"].mean()) if "expense" in monthly_recent else 0.0
+                        forecast_source = "Trung bình các tháng có giao dịch trong 90 ngày gần đây"
+                    else:
+                        forecast_income, forecast_expense = profile_income, profile_fixed_expenses + profile_variable_budget
+                        forecast_source = "Dữ liệu hồ sơ do chưa có giao dịch trong 90 ngày gần đây"
                 else:
                     forecast_income, forecast_expense = profile_income, profile_fixed_expenses + profile_variable_budget
-                    forecast_source = "Dữ liệu hồ sơ do chưa có giao dịch trong 90 ngày gần đây"
-            else:
-                forecast_income, forecast_expense = profile_income, profile_fixed_expenses + profile_variable_budget
-                forecast_source = "Dữ liệu hồ sơ do chưa có giao dịch trong khoảng lọc"
-            forecast_debt = sum(safe_float(d.get("monthly_payment")) for d in a_debt_rows)
-            forecast_net_month = forecast_income - forecast_expense - forecast_debt
-            forecast_rows = []
-            for days in (30,60,90):
-                forecast_rows.append({"Kỳ dự báo":"30 ngày" if days==30 else f"{days} ngày", "Thu nhập dự kiến":forecast_income*days/30, "Chi phí dự kiến":forecast_expense*days/30, "Trả nợ dự kiến":forecast_debt*days/30, "Dòng tiền ròng dự kiến":forecast_net_month*days/30})
-            forecast_df = pd.DataFrame(forecast_rows)
-            st.caption(f"Nguồn: {forecast_source}. Đây là ước tính tuyến tính theo dữ liệu hiện có, không phải cam kết kết quả.")
-            st.dataframe(forecast_df.style.format({c:"{:,.0f} đ" for c in forecast_df.columns if c != "Kỳ dự báo"}), use_container_width=True, hide_index=True)
+                    forecast_source = "Dữ liệu hồ sơ do chưa có giao dịch trong khoảng lọc"
+                forecast_debt = sum(safe_float(d.get("monthly_payment")) for d in a_debt_rows)
+                forecast_net_month = forecast_income - forecast_expense - forecast_debt
+                forecast_rows = []
+                for days in (30,60,90):
+                    forecast_rows.append({"Kỳ dự báo":"30 ngày" if days==30 else f"{days} ngày", "Thu nhập dự kiến":forecast_income*days/30, "Chi phí dự kiến":forecast_expense*days/30, "Trả nợ dự kiến":forecast_debt*days/30, "Dòng tiền ròng dự kiến":forecast_net_month*days/30})
+                forecast_df = pd.DataFrame(forecast_rows)
+                st.caption(f"Nguồn: {forecast_source}. Đây là ước tính tuyến tính theo dữ liệu hiện có, không phải cam kết kết quả.")
+                st.dataframe(forecast_df.style.format({c:"{:,.0f} đ" for c in forecast_df.columns if c != "Kỳ dự báo"}), use_container_width=True, hide_index=True)
 
-            st.markdown("#### Trung tâm xuất báo cáo")
-            summary_rows = [("Tổng thu", money(a_income)), ("Tổng chi", money(a_expense)), ("Dòng tiền ròng", money(a_net)), ("Tỷ lệ tiết kiệm", f"{a_saving_rate:.1%}" if a_income>0 else "N/A"), ("Tiết kiệm hồ sơ", money(profile_savings)), ("Dư nợ", money(a_debt_total)), ("Giao dịch", f"{len(a_tx):,}")]
-            summary_df = pd.DataFrame(summary_rows, columns=["Chỉ số", "Giá trị"])
-            st.download_button(
-                "Tải CSV giao dịch",
-                a_tx.to_csv(index=False).encode("utf-8-sig"),
-                "finlife_analytics_transactions.csv",
-                "text/csv",
-                use_container_width=True,
-            )
+                st.markdown("#### Trung tâm xuất báo cáo")
+                summary_rows = [("Tổng thu", money(a_income)), ("Tổng chi", money(a_expense)), ("Dòng tiền ròng", money(a_net)), ("Tỷ lệ tiết kiệm", f"{a_saving_rate:.1%}" if a_income>0 else "N/A"), ("Tiết kiệm hồ sơ", money(profile_savings)), ("Dư nợ", money(a_debt_total)), ("Giao dịch", f"{len(a_tx):,}")]
+                summary_df = pd.DataFrame(summary_rows, columns=["Chỉ số", "Giá trị"])
+                st.download_button(
+                    "Tải CSV giao dịch",
+                    a_tx.to_csv(index=False).encode("utf-8-sig"),
+                    "finlife_analytics_transactions.csv",
+                    "text/csv",
+                    use_container_width=True,
+                )
     except Exception as e:
         notify_error("Không tải được Tổng quan tài chính", e)
 
-# =========================================================
+    # =========================================================
 # SMART EXPENSE TRACKER
 # =========================================================
 elif page in {"💰 Ghi nhận thu nhập", "🧾 Ghi nhận chi tiêu"}:
@@ -5050,7 +5061,6 @@ elif page == "📚 Lịch sử thu – chi":
 # =========================================================
 elif page == "📊 Ngân sách cá nhân":
     heading("Ngân sách cá nhân theo tháng", "FINLIFE lấy thu nhập, chi phí cố định và ngân sách linh hoạt từ Hồ sơ cá nhân để gợi ý hạn mức ban đầu. Bạn chỉ cần kiểm tra và điều chỉnh.")
-    render_finance_illustration("cashflow", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     month_date = fl_date_picker("Tháng áp dụng", date.today().replace(day=1), "personal_budget_month")
     budget_month = month_date.strftime("%Y-%m")
     categories = ["Ăn uống", "Nhà ở", "Di chuyển", "Mua sắm", "Giải trí", "Sức khỏe", "Giáo dục", "Hóa đơn", "Du lịch", "Hỗ trợ gia đình", "Khác"]
@@ -5188,7 +5198,6 @@ elif page == "📊 Ngân sách cá nhân":
 # =========================================================
 elif page == "🌈 Dream Goals":
     heading("Mục tiêu tiết kiệm cá nhân", "Đặt mục tiêu, nhập số tiền đang có và theo dõi số tiền còn cần tích lũy.")
-    render_finance_illustration("savings_goals", "Biến kế hoạch mua nhà, du lịch hay học tập thành mục tiêu có thể theo dõi.")
     with st.form("goal_form", clear_on_submit=True):
         c1,c2 = st.columns(2)
         with c1:
@@ -5251,7 +5260,6 @@ elif page == "🌈 Dream Goals":
 # =========================================================
 elif page == "💼 Freelancer Workspace":
     heading("Quản lý công việc và thu nhập Freelancer", "Tự ghi thông tin khách hàng, dự án, giá trị hợp đồng và khoản tiền bạn đã nhận. Dữ liệu chỉ hiển thị trong hồ sơ của bạn.")
-    render_finance_illustration("dashboard_growth", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     tab1,tab2 = st.tabs(["Khách hàng","Dự án"])
     with tab1:
         with st.form("client_form",clear_on_submit=True):
@@ -5338,7 +5346,6 @@ elif page == "📅 Financial Calendar":
 # =========================================================
 elif page == "🏆 Saving Challenge":
     heading("Thử thách tiết kiệm cá nhân", "Đặt một mục tiêu tiết kiệm trong khoảng thời gian cụ thể và cập nhật số tiền đã dành dụm.")
-    render_finance_illustration("savings_goals", "Chia mục tiêu lớn thành từng cột mốc nhỏ và duy trì thói quen tiết kiệm.")
     with st.form("challenge_form",clear_on_submit=True):
         title = st.text_input("Tên thử thách",placeholder="Tiết kiệm 5 triệu trong 30 ngày")
         target = st.number_input("Mục tiêu tiết kiệm (VNĐ)",min_value=0.0,step=100000.0)
@@ -5613,101 +5620,43 @@ elif page == "🤖 Phân tích tình hình tài chính":
         notify_error("Không phân tích được hồ sơ tài chính", e)
 
 elif page == "💬 Trợ lý tài chính":
-    # Focused, user-friendly Gemini workspace. Keeps the existing profile-scoped
-    # history, financial context, Gemini integration and local fallback intact.
-    st.markdown("""
-    <style>
-    .fl-ai-hero {
-      padding: 22px 26px; border-radius: 20px; margin: 4px 0 16px;
-      background: linear-gradient(115deg, rgba(35,75,145,.88), rgba(0,139,157,.78));
-      border: 1px solid rgba(139,205,255,.42);
-      box-shadow: 0 12px 30px rgba(0,0,0,.16);
-    }
-    .fl-ai-eyebrow {font-size:11px;letter-spacing:1.7px;font-weight:800;opacity:.82;margin-bottom:7px}
-    .fl-ai-hero h2 {font-size:27px;margin:0 0 7px;color:#fff}
-    .fl-ai-hero p {font-size:14px;line-height:1.55;margin:0;color:rgba(255,255,255,.9)}
-    .fl-ai-status {padding:10px 14px;border-radius:12px;background:rgba(15,35,65,.58);
-      border:1px solid rgba(143,190,245,.28);font-size:13px;margin:10px 0 14px}
-    .fl-ai-section {font-weight:750;font-size:16px;margin:18px 0 8px}
-    .fl-ai-note {font-size:12px;line-height:1.55;opacity:.78}
-    div[data-testid="stForm"] {border:1px solid rgba(130,175,230,.34);border-radius:16px;
-      padding:14px;background:rgba(16,35,67,.48)}
-    </style>
-    <div class="fl-ai-hero">
-      <div class="fl-ai-eyebrow">FINLIFE • PERSONAL FINANCE COPILOT</div>
-      <h2>Trợ lý tài chính của bạn</h2>
-      <p>Hỏi về dòng tiền, ngân sách, tiết kiệm và khoản nợ. Gemini sẽ phân tích dựa trên dữ liệu của hồ sơ đang mở và giải thích theo cách dễ áp dụng.</p>
-    </div>
-    """, unsafe_allow_html=True)
-    render_finance_illustration("ai_assistant", "Trợ lý hỗ trợ bạn đọc hiểu dữ liệu, lập ngân sách và xây dựng thói quen tài chính tốt hơn.")
-
-    gemini_ready = bool(get_api_key()) and genai is not None
-    if gemini_ready:
-        st.markdown(
-            f'<div class="fl-ai-status">🟢 <b>Gemini đang hoạt động</b> · {html.escape(GEMINI_MODEL)} · '
-            'Có thể phân tích dữ liệu tài chính của hồ sơ hiện tại.</div>',
-            unsafe_allow_html=True
+    heading(
+        "Chatbox trợ lý tài chính AI",
+        "Trò chuyện với Gemini để phân tích thu nhập, chi tiêu, ngân sách, tiết kiệm, nợ và mục tiêu tài chính của hồ sơ hiện tại."
+    )
+    if get_api_key() and genai is not None:
+        st.success(f"Gemini AI đang được bật • Model: {GEMINI_MODEL}")
+        st.caption(
+            "Dữ liệu tài chính cần thiết của hồ sơ đang mở sẽ được gửi đến Google Gemini để tạo câu trả lời. "
+            "Email, mật khẩu, mã truy cập hồ sơ và thông tin xác thực không được đưa vào ngữ cảnh gửi đi."
         )
     elif not get_api_key():
-        st.markdown(
-            '<div class="fl-ai-status">🟡 <b>Chế độ trợ lý nội bộ</b> · Gemini chưa được cấu hình. '
-            'Bạn vẫn có thể sử dụng các phân tích cơ bản.</div>',
-            unsafe_allow_html=True
+        st.warning(
+            "Chưa cấu hình GOOGLE_API_KEY. Hãy thêm GOOGLE_API_KEY trong Streamlit Cloud → App settings → Secrets "
+            "để bật Gemini AI. Trong lúc chưa cấu hình, chatbot sẽ dùng trợ lý quy tắc nội bộ."
         )
     else:
         st.error("Chưa cài thư viện google-genai. Hãy kiểm tra requirements.txt và chờ Streamlit triển khai lại.")
 
-    with st.expander("Quyền riêng tư & cách sử dụng dữ liệu", expanded=False):
-        st.write(
-            "Lịch sử trò chuyện được lưu riêng theo hồ sơ đang mở. Khi Gemini được bật, "
-            "dữ liệu tài chính cần thiết như thu nhập, chi tiêu, ngân sách và mục tiêu có thể được gửi đến Google để tạo câu trả lời. "
-            "Email, mật khẩu, mã truy cập hồ sơ và thông tin xác thực không được đưa vào ngữ cảnh gửi đi."
-        )
-        st.caption("Không nhập mật khẩu, mã truy cập hoặc thông tin nhạy cảm vào khung trò chuyện.")
+    st.caption("Lịch sử trò chuyện được lưu riêng theo hồ sơ đang mở. Bạn có thể xóa lịch sử bất cứ lúc nào.")
 
     try:
         chat_history = load_ai_chat_history(limit=50)
-
-        if not chat_history:
-            st.markdown('<div class="fl-ai-section">Bạn muốn bắt đầu từ đâu?</div>', unsafe_allow_html=True)
-            st.caption("Chọn một câu hỏi mẫu hoặc tự nhập câu hỏi bên dưới.")
-            suggestion_rows = [
-                [
-                    ("📊 Phân tích chi tiêu tháng này", "Phân tích các khoản chi tháng này của tôi. Danh mục nào đang chiếm tỷ trọng lớn và nên điều chỉnh thế nào?"),
-                    ("💰 Lập ngân sách cá nhân", "Dựa trên thu nhập và chi tiêu hiện tại, hãy đề xuất ngân sách hợp lý cho tháng tới."),
-                ],
-                [
-                    ("🎯 Kế hoạch tiết kiệm", "Với dòng tiền hiện tại, tôi có thể tiết kiệm bao nhiêu mỗi tháng và nên ưu tiên mục tiêu nào?"),
-                    ("💳 Đánh giá khoản nợ", "Hãy giúp tôi đánh giá các khoản nợ và đề xuất thứ tự ưu tiên trả nợ."),
-                ],
-            ]
-            for row_index, row in enumerate(suggestion_rows):
-                c1, c2 = st.columns(2)
-                for col, (label, suggested_prompt) in zip((c1, c2), row):
-                    with col:
-                        if st.button(label, key=f"ai_suggest_{row_index}_{label}", use_container_width=True):
-                            st.session_state["ai_chat_input"] = suggested_prompt
-                            st.rerun()
-        else:
-            st.markdown('<div class="fl-ai-section">Cuộc trò chuyện</div>', unsafe_allow_html=True)
+        if chat_history:
             for message in chat_history:
                 with st.chat_message(message["role"]):
                     st.markdown(message["content"])
+        else:
+            with st.chat_message("assistant"):
+                st.markdown(
+                    "Xin chào! Mình là **FINLIFE Gemini AI**. Mình có thể giúp bạn phân tích thu nhập, "
+                    "chi tiêu, ngân sách, tiết kiệm, khoản nợ và mục tiêu tài chính dựa trên dữ liệu hồ sơ đang mở.\n\n"
+                    "Ví dụ: **Dựa trên dữ liệu tháng này, tôi nên điều chỉnh khoản chi nào?**"
+                )
 
-        st.markdown('<div class="fl-ai-section">Đặt câu hỏi</div>', unsafe_allow_html=True)
-        with st.form("finlife_ai_chat_form", clear_on_submit=True):
-            prompt_value = st.text_area(
-                "Nội dung câu hỏi",
-                key="ai_chat_input",
-                height=92,
-                placeholder="Ví dụ: Dựa trên dữ liệu tháng này, tôi nên điều chỉnh khoản chi nào?",
-                label_visibility="collapsed",
-                max_chars=2500,
-            )
-            submitted = st.form_submit_button("➤  Gửi câu hỏi cho trợ lý", type="primary", use_container_width=True)
-
-        if submitted:
-            prompt = (prompt_value or "").strip()
+        prompt = st.chat_input("Nhập câu hỏi tài chính của bạn...")
+        if prompt:
+            prompt = prompt.strip()
             if not prompt:
                 st.warning("Bạn hãy nhập câu hỏi trước khi gửi.")
             elif len(prompt) > 2500:
@@ -5716,12 +5665,12 @@ elif page == "💬 Trợ lý tài chính":
                 try:
                     profile = active_profile or {}
                     # db_select applies the active profile's ownership filter.
-                    transactions = db_select("transactions", order=("transaction_date", True), limit=1000)
+                    transactions = db_select("transactions", order=("transaction_date", True), limit=300)
                     current_month = date.today().strftime("%Y-%m")
                     budgets = db_select("budgets", filters=[("eq", ("budget_month", current_month))], limit=200)
                     goals = db_select("goals", order=("created_at", True), limit=50)
 
-                    if gemini_ready:
+                    if get_api_key() and genai is not None:
                         with st.spinner("FINLIFE Gemini AI đang phân tích dữ liệu của bạn..."):
                             answer = generate_gemini_financial_reply(
                                 prompt, profile, transactions, budgets, goals, history=chat_history
@@ -5738,23 +5687,25 @@ elif page == "💬 Trợ lý tài chính":
                     notify_error("Không tạo được câu trả lời", exc)
 
         st.divider()
-        action_left, action_right = st.columns([1, 3])
-        with action_left:
-            if st.button("🗑️ Xóa lịch sử trò chuyện", key=f"clear_ai_chat_{uid}", use_container_width=True):
+        left_chat, right_chat = st.columns([1, 3])
+        with left_chat:
+            if st.button("Xóa lịch sử chat", key=f"clear_ai_chat_{uid}", use_container_width=True):
                 try:
                     clear_ai_chat_history()
                     st.success("Đã xóa lịch sử trò chuyện của hồ sơ hiện tại.")
                     st.rerun()
                 except Exception as exc:
                     notify_error("Không xóa được lịch sử chat", exc)
-        with action_right:
-            st.caption("Mẹo: Hãy hỏi cụ thể về một tháng, danh mục chi tiêu hoặc mục tiêu để nhận phân tích dễ áp dụng hơn.")
+        with right_chat:
+            st.caption("Gợi ý: phân tích chi tiêu • lập ngân sách • kế hoạch tiết kiệm • quản lý nợ • quỹ dự phòng.")
     except Exception as exc:
         notify_error("Không tải được chatbox trợ lý tài chính", exc)
 
+# =========================================================
+# NEO FUTURE FINANCIAL FEATURES
+# =========================================================
 elif page == "💠 Financial Health Score":
     heading("Financial Health Score", "Điểm sức khỏe tài chính 0–100 được tính minh bạch từ dữ liệu của hồ sơ hiện tại.")
-    render_finance_illustration("dashboard_growth", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     try:
         tx_rows = db_select("transactions", order=("transaction_date", True), limit=2000)
         debts = db_select("debt_accounts", order=("created_at", False), limit=300)
@@ -5808,7 +5759,6 @@ elif page == "💠 Financial Health Score":
 
 elif page == "🔮 Cashflow Forecast":
     heading("Dự báo dòng tiền 6 tháng", "Dự báo tham khảo từ trung bình giao dịch gần đây hoặc thông tin nền trong hồ sơ.")
-    render_finance_illustration("cashflow", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     try:
         tx_rows=db_select("transactions",order=("transaction_date",True),limit=2000)
         df=pd.DataFrame(tx_rows)
@@ -5920,7 +5870,6 @@ elif page == "💳 Debt Manager":
 
 elif page == "📑 Monthly Report":
     heading("Báo cáo tài chính hàng tháng", "Tổng hợp giao dịch thực tế, ngân sách và tiến độ mục tiêu trong tháng bạn chọn.")
-    render_finance_illustration("dashboard_growth", "Nhìn lại thu chi, dòng tiền ròng và tiến độ tài chính theo tháng.")
     report_month=fl_date_picker("Chọn tháng báo cáo", date.today().replace(day=1), "monthly_report_month").strftime("%Y-%m")
     try:
         rows=db_select("transactions",order=("transaction_date",True),limit=2000)
@@ -6028,7 +5977,6 @@ elif page == "— 7 CÔNG CỤ TÀI CHÍNH —":
 
 elif page == "⏱️ Rate Calculator":
     heading("Tính giá dịch vụ Freelancer", "Ước tính mức giá theo giờ và báo giá dự án dựa trên thu nhập mong muốn, chi phí và thời gian làm việc.")
-    render_finance_illustration("dashboard_growth", "Minh họa trực quan giúp bạn theo dõi và chủ động hơn với kế hoạch tài chính.")
     st.info("Cách hiểu: hệ thống ước tính doanh thu cần có để đạt thu nhập mong muốn sau chi phí và thuế, sau đó chia cho số giờ có thể tính phí.")
     c1,c2 = st.columns(2)
     with c1:
@@ -6425,7 +6373,6 @@ elif page == "🎯 Goal Priority Planner":
 # =========================================================
 elif page == "🗓️ Monthly Auto Review":
     heading("Đánh giá tài chính tháng", "Tự động tổng kết tháng hiện tại, so sánh với tháng trước và đưa ra gợi ý điều chỉnh. Báo cáo chỉ dựa trên giao dịch thực tế đã lưu.")
-    render_finance_illustration("cashflow", "Phân tích các khoản thu, chi và biến động dòng tiền để điều chỉnh kế hoạch.")
     try:
         rows=db_select("transactions",order=("transaction_date",True),limit=2000)
         df=pd.DataFrame(rows)
@@ -7633,32 +7580,82 @@ html body #root [data-testid="stVerticalBlockBorderWrapper"] > div {
 
 
 # =========================================================
-# FINLIFE PERFORMANCE PATCH — keep Aurora colors, reduce GPU work
-# Static gradients remain; expensive continuous animations/blur are disabled.
+# FINLIFE 3.3 PERFORMANCE MODE
+# Preserve the Aurora color palette while removing expensive stacked animations,
+# backdrop filters and large transition effects that can make Streamlit feel laggy.
 # =========================================================
-st.markdown("""
+st.markdown(r"""
 <style>
-html body::before,
-html body::after,
-#root::before,
-#root::after,
-.stApp::before,
-.stApp::after,
+/* Static deep-navy / aurora canvas: no continuously repainting background layers. */
+html, body, #root, .stApp,
+[data-testid="stAppViewContainer"],
+[data-testid="stMain"],
+[data-testid="stMainBlockContainer"] {
+  background-color:#071326 !important;
+  background-image:
+    radial-gradient(ellipse at 15% 0%, rgba(22,126,255,.18), transparent 42%),
+    radial-gradient(ellipse at 88% 12%, rgba(0,190,190,.12), transparent 38%),
+    linear-gradient(135deg,#071326 0%,#0a1b35 52%,#08172c 100%) !important;
+  background-attachment:fixed !important;
+}
+/* Disable all decorative motion (including older duplicated CSS layers). */
+html body::before, html body::after,
+#root::before, #root::after,
+.stApp::before, .stApp::after,
 [data-testid="stAppViewContainer"]::before,
 [data-testid="stAppViewContainer"]::after {
-    animation: none !important;
-    transition: none !important;
-    will-change: auto !important;
+  animation:none !important;
+  transition:none !important;
+  filter:none !important;
+  will-change:auto !important;
+  opacity:.18 !important;
 }
-html body #root .profile-intro-card,
-html body #root .profile-info-note,
-html body #root [data-testid="stForm"],
-html body #root [data-testid="stExpander"],
-html body #root [data-testid="stMetric"],
-html body #root [data-testid="stVerticalBlockBorderWrapper"] > div,
-html body #root .neon-card {
-    backdrop-filter: none !important;
-    -webkit-backdrop-filter: none !important;
+html body *, html body *::before, html body *::after {
+  scroll-behavior:auto !important;
+}
+/* Backdrop blur forces costly repaints; use solid translucent surfaces instead. */
+[data-testid="stForm"], [data-testid="stExpander"],
+[data-testid="stMetric"], [data-testid="stVerticalBlockBorderWrapper"] > div,
+.profile-intro-card, .profile-info-note, .neon-card {
+  -webkit-backdrop-filter:none !important;
+  backdrop-filter:none !important;
+}
+/* Keep hover feedback subtle and inexpensive. */
+.stButton > button, [data-testid="stDownloadButton"] button {
+  transition:background-color .12s ease, border-color .12s ease !important;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .stApp, .stApp * { animation-duration:0s !important; }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# FINLIFE 3.3.1 DEEP PERFORMANCE MODE
+# =========================================================
+st.markdown(r"""
+<style>
+/* Keep the Aurora palette but avoid continuously repainting decorative layers. */
+[data-testid="stAppViewContainer"]::before,
+[data-testid="stAppViewContainer"]::after,
+[data-testid="stAppViewContainer"] > .main::before,
+.stApp::before, .stApp::after, body::before, body::after {
+  animation: none !important;
+  transition: none !important;
+  will-change: auto !important;
+}
+/* Remove costly blur/shadow effects on low-powered devices. */
+*, *::before, *::after { scroll-behavior: auto !important; }
+[data-testid="stVerticalBlockBorderWrapper"],
+[data-testid="stForm"], [data-testid="stExpander"] {
+  backdrop-filter: none !important;
+  -webkit-backdrop-filter: none !important;
+}
+/* Keep controls responsive without large animated transforms. */
+.stButton > button, [data-testid="stDownloadButton"] button {
+  transition: background-color .10s linear, border-color .10s linear !important;
+  transform: none !important;
 }
 </style>
 """, unsafe_allow_html=True)
