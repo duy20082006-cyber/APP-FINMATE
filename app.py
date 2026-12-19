@@ -30,6 +30,7 @@ except ImportError:
 GEMINI_MODEL = "gemini-3.5-flash-lite"
 
 # Global dark-fintech chart defaults (also applies to direct px.line/px.bar calls).
+from finlife_cyber_fx import inject_finlife_3d_bg
 pio.templates.default = "plotly_dark"
 
 # =========================================================
@@ -2282,7 +2283,7 @@ html, body, [data-testid="stAppViewContainer"] { background:#071326 !important; 
 }
 </style>
 """, unsafe_allow_html=True)
-
+inject_finlife_3d_bg(mode="vivid")
 # =========================================================
 # TURSO CLOUD DATABASE + LOCAL SQLITE FALLBACK + CLOUDINARY
 # =========================================================
