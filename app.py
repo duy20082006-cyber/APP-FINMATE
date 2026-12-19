@@ -4221,6 +4221,118 @@ html body::after {
 """, unsafe_allow_html=True)
 
 
+
+# =========================================================
+# FINLIFE — SINGLE GLOBAL CANVAS + NATIVE DOCUMENT SCROLL
+# This block is intentionally placed BEFORE Admin/profile routing.
+# No CSS is appended after page-specific st.stop() branches.
+# =========================================================
+st.markdown(r"""
+<style>
+/* One background canvas, painted once. */
+html, body {
+  min-height: 100% !important;
+  height: auto !important;
+  margin: 0 !important;
+  padding: 0 !important;
+  background: #08172d !important;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: auto !important;
+}
+body {
+  background:
+    radial-gradient(ellipse at 12% 8%, rgba(22,92,164,.22), transparent 42%),
+    radial-gradient(ellipse at 88% 12%, rgba(0,128,143,.14), transparent 40%),
+    linear-gradient(135deg,#08172d 0%,#0a1b34 52%,#08172d 100%) !important;
+  background-attachment: fixed !important;
+}
+#root {
+  width: 100% !important;
+  max-width: none !important;
+  min-height: 100vh !important;
+  height: auto !important;
+  margin: 0 !important;
+  background: transparent !important;
+  overflow: visible !important;
+}
+#root > div,
+#root .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stMain"],
+#root [data-testid="stMain"] > div,
+#root [data-testid="stMainBlockContainer"],
+#root .main,
+#root .block-container {
+  width: 100% !important;
+  max-width: none !important;
+  min-width: 0 !important;
+  height: auto !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  margin-left: 0 !important;
+  margin-right: 0 !important;
+  overflow: visible !important;
+  box-sizing: border-box !important;
+}
+/* Let the browser document perform the vertical scrolling.
+   Do not create nested fixed-height scroll containers in Streamlit. */
+#root .stApp,
+#root [data-testid="stAppViewContainer"],
+#root [data-testid="stMain"] {
+  min-height: 100vh !important;
+  background: transparent !important;
+  overflow-x: visible !important;
+  overflow-y: visible !important;
+}
+/* Streamlit's main content column should use available width without a 1440px cap. */
+#root [data-testid="stMainBlockContainer"],
+#root .block-container {
+  width: 100% !important;
+  max-width: none !important;
+  padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
+}
+/* Remove only global full-screen decorative layers. Local hero/card decorations remain. */
+html::before, html::after,
+body::before, body::after,
+#root::before, #root::after,
+#root .stApp::before, #root .stApp::after,
+#root [data-testid="stAppViewContainer"]::before,
+#root [data-testid="stAppViewContainer"]::after,
+#root [data-testid="stMain"]::before,
+#root [data-testid="stMain"]::after {
+  content: none !important;
+  display: none !important;
+  animation: none !important;
+  filter: none !important;
+  transform: none !important;
+  pointer-events: none !important;
+}
+/* Sidebar may scroll internally; page content itself remains document-scrollable. */
+#root [data-testid="stSidebar"] {
+  max-height: 100vh !important;
+  overflow-y: auto !important;
+  overscroll-behavior: contain !important;
+}
+/* Avoid accidental horizontal page growth from tables. */
+#root [data-testid="stDataFrame"],
+#root [data-testid="stTable"],
+#root .fl-table-scroll {
+  max-width: 100% !important;
+}
+#root .fl-table-scroll { overflow-x: auto !important; }
+
+@media (max-width: 760px) {
+  #root [data-testid="stMainBlockContainer"],
+  #root .block-container {
+    padding-left: 14px !important;
+    padding-right: 14px !important;
+  }
+}
+</style>
+""", unsafe_allow_html=True)
+
+
 # Admin routing must run at module level, before the personal-profile gate.
 # Otherwise a successful Admin login is sent back to the profile access screen.
 if st.session_state.get("is_admin"):
@@ -6543,1080 +6655,5 @@ html body .stApp [data-testid="stNumberInput"] button {
 }
 @media (max-width:700px) { html body .stApp .fl-budget-category {font-size:.9rem !important;} }
 
-</style>
-""", unsafe_allow_html=True)
-
-
-
-
-
-st.markdown("""
-<style>
-/* V13 BACKDROP: fixed decorative canvas sits behind every app element */
-html, body, #root {
-  min-height:100% !important;
-  background:#081326 !important;
-}
-html body {
-  position:relative !important;
-  isolation:isolate !important;
-}
-html body .stApp {
-  min-height:100vh !important;
-  position:relative !important;
-  z-index:2 !important;
-  overflow-x:clip !important;
-  background:transparent !important;
-}
-html body [data-testid="stAppViewContainer"],
-html body [data-testid="stMain"],
-html body [data-testid="stMain"] > div {
-  background:transparent !important;
-}
-/* Motion is a fixed BODY-level canvas: visible, stationary, and behind app content. */
-html body::before {
-  content:"" !important;
-  position:fixed !important;
-  inset:0 !important;
-  z-index:0 !important;
-  pointer-events:none !important;
-  opacity:.72 !important;
-  background:
-    radial-gradient(circle at 8% 18%,rgba(98,220,255,.95) 0 1.8px,transparent 3.8px),
-    radial-gradient(circle at 24% 72%,rgba(111,156,255,.85) 0 1.5px,transparent 3.6px),
-    radial-gradient(circle at 48% 32%,rgba(0,224,211,.78) 0 1.8px,transparent 3.8px),
-    radial-gradient(circle at 72% 78%,rgba(184,139,255,.8) 0 1.7px,transparent 3.6px),
-    radial-gradient(circle at 91% 24%,rgba(245,199,111,.72) 0 1.5px,transparent 3.5px),
-    repeating-linear-gradient(118deg,transparent 0 118px,rgba(112,181,255,.055) 119px 120px),
-    linear-gradient(115deg,transparent 0 42%,rgba(0,205,221,.055) 50%,transparent 58%);
-  background-size:460px 420px,560px 520px,520px 460px,620px 540px,680px 500px,auto,220% 100%;
-  animation:flV13Particles 24s linear infinite,flV13Aurora 28s ease-in-out infinite alternate !important;
-}
-/* Slow glowing financial-network lines and soft light orbs. */
-html body::after {
-  content:"" !important;
-  position:fixed !important;
-  inset:-12% !important;
-  z-index:0 !important;
-  pointer-events:none !important;
-  opacity:.42 !important;
-  background:
-    radial-gradient(ellipse at 15% 30%,rgba(44,120,255,.24),transparent 34%),
-    radial-gradient(ellipse at 82% 24%,rgba(0,220,205,.20),transparent 32%),
-    radial-gradient(ellipse at 64% 82%,rgba(142,91,255,.20),transparent 38%),
-    linear-gradient(145deg,transparent 46%,rgba(80,190,255,.10) 49.8%,rgba(80,190,255,.02) 50.2%,transparent 54%),
-    linear-gradient(35deg,transparent 40%,rgba(0,210,220,.08) 49.8%,rgba(0,210,220,.015) 50.2%,transparent 60%);
-  background-size:130% 130%,120% 120%,145% 145%,180% 180%,190% 190%;
-  animation:flV13Network 22s ease-in-out infinite alternate !important;
-}
-@keyframes flV13Particles {
-  0% { background-position:0 0,0 0,0 0,0 0,0 0,0 0,0% 50%; }
-  50% { background-position:90px -70px,-80px 100px,70px 90px,110px -80px,-60px 70px,0 0,55% 50%; }
-  100% { background-position:180px -140px,-160px 200px,140px 180px,220px -160px,-120px 140px,0 0,100% 50%; }
-}
-@keyframes flV13Aurora {
-  0% { filter:hue-rotate(0deg); }
-  100% { filter:hue-rotate(15deg); }
-}
-@keyframes flV13Network {
-  0% { transform:translate3d(-1%,0,0) scale(1); }
-  50% { transform:translate3d(1%,-.7%,0) scale(1.025); }
-  100% { transform:translate3d(-.5%,1%,0) scale(1.015); }
-}
-/* Explicitly keep Streamlit chrome, content, sidebar and widgets above the canvas. */
-html body [data-testid="stHeader"],
-html body [data-testid="stMain"],
-html body [data-testid="stSidebar"],
-html body [data-testid="stBottom"],
-html body [data-testid="stStatusWidget"],
-html body [data-testid="stToolbar"] {
-  position:relative !important;
-  z-index:2 !important;
-}
-html body [data-testid="stMain"],
-html body [data-testid="stMain"] > div,
-html body [data-testid="stSidebar"],
-html body [data-testid="stSidebar"] > div,
-html body [data-testid="stVerticalBlock"],
-html body [data-testid="stHorizontalBlock"] {
-  background-color:transparent !important;
-}
-/* Give text-bearing panels a stable opaque glass surface, so backdrop never washes text out. */
-html body .stApp [data-testid="stVerticalBlockBorderWrapper"] {
-  background:rgba(15,30,55,.94) !important;
-  border-color:rgba(91,132,190,.62) !important;
-}
-@media (max-width:768px) {
-  html body::before {opacity:.48 !important;animation-duration:38s,40s !important;}
-  html body::after {opacity:.25 !important;animation-duration:32s !important;}
-}
-@media (prefers-reduced-motion:reduce) {
-  html body::before,html body::after {animation:none !important;}
-}
-</style>
-""", unsafe_allow_html=True)
-
-st.markdown("""
-
-<style>
-/* V12 — unified editable tables: keep editability, remove white default grid */
-html body .stApp [data-testid="stDataEditor"] {
-  border:1px solid #3A5685 !important;
-  border-radius:13px !important;
-  overflow:hidden !important;
-  background:#101D36 !important;
-  box-shadow:0 8px 24px rgba(0,0,0,.16) !important;
-}
-html body .stApp [data-testid="stDataEditor"] > div,
-html body .stApp [data-testid="stDataEditor"] [role="grid"],
-html body .stApp [data-testid="stDataEditor"] [role="rowgroup"] {
-  background:#101D36 !important;
-  color:#EAF2FF !important;
-}
-html body .stApp [data-testid="stDataEditor"] [role="columnheader"] {
-  background:#1C3154 !important;
-  color:#F4F8FF !important;
-  font-weight:700 !important;
-  border-color:#3A5685 !important;
-}
-html body .stApp [data-testid="stDataEditor"] [role="gridcell"] {
-  background:#101D36 !important;
-  color:#EAF2FF !important;
-  border-color:rgba(91,119,163,.30) !important;
-}
-html body .stApp [data-testid="stDataEditor"] [role="row"]:nth-child(even) [role="gridcell"] {
-  background:#172A49 !important;
-}
-html body .stApp [data-testid="stDataEditor"] [role="gridcell"]:focus,
-html body .stApp [data-testid="stDataEditor"] [role="gridcell"]:focus-within {
-  outline:2px solid #65BFFF !important;
-  outline-offset:-2px !important;
-}
-html body .stApp [data-testid="stDataEditor"] input,
-html body .stApp [data-testid="stDataEditor"] textarea,
-html body .stApp [data-testid="stDataEditor"] [contenteditable="true"] {
-  color:#F4F8FF !important;
-  caret-color:#65DFFF !important;
-  background:#142442 !important;
-}
-html body .stApp [data-testid="stDataEditor"] svg {
-  color:#BFD5F4 !important;
-  fill:currentColor !important;
-}
-html body .stApp .fl-table-scroll {
-  width:100% !important;
-  overflow-x:auto !important;
-  border:1px solid #3A5685 !important;
-  border-radius:13px !important;
-  background:#101D36 !important;
-  box-shadow:0 8px 24px rgba(0,0,0,.14) !important;
-}
-html body .stApp table.fl-data-table,
-html body .stApp .fl-table-scroll table {
-  width:100% !important;
-  min-width:520px !important;
-  border-collapse:separate !important;
-  border-spacing:0 !important;
-  background:#101D36 !important;
-  color:#EAF2FF !important;
-}
-html body .stApp .fl-table-scroll thead th {
-  background:#1C3154 !important;
-  color:#F4F8FF !important;
-  border-bottom:1px solid #3A5685 !important;
-  padding:12px 14px !important;
-  font-weight:700 !important;
-}
-html body .stApp .fl-table-scroll tbody td,
-html body .stApp .fl-table-scroll tbody th {
-  background:#101D36 !important;
-  color:#EAF2FF !important;
-  border-bottom:1px solid rgba(91,119,163,.30) !important;
-  padding:11px 14px !important;
-}
-html body .stApp .fl-table-scroll tbody tr:nth-child(even) td,
-html body .stApp .fl-table-scroll tbody tr:nth-child(even) th {
-  background:#172A49 !important;
-}
-html body .stApp .fl-table-scroll tbody tr:hover td,
-html body .stApp .fl-table-scroll tbody tr:hover th {
-  background:#24436E !important;
-  color:#FFFFFF !important;
-}
-
-/* UI/UX Phase 2 — dashboard polish; presentation-only, no data or workflow changes. */
-.dashboard-hero {
-  border-radius:22px !important;
-  padding:clamp(20px,3vw,32px) !important;
-  background:
-    radial-gradient(circle at 88% 18%,rgba(54,205,235,.20),transparent 28%),
-    radial-gradient(circle at 12% 100%,rgba(126,95,235,.16),transparent 34%),
-    linear-gradient(135deg,rgba(25,48,91,.98),rgba(9,25,51,.98)) !important;
-  border:1px solid rgba(116,177,235,.48) !important;
-  box-shadow:0 18px 42px rgba(0,0,0,.24),inset 0 1px rgba(255,255,255,.07) !important;
-}
-.dashboard-step-card {
-  min-height:160px !important;
-  height:auto !important;
-  display:flex;
-  flex-direction:column;
-  justify-content:flex-start;
-  border-radius:17px !important;
-  background:linear-gradient(150deg,rgba(24,48,91,.96),rgba(11,26,53,.98)) !important;
-  border:1px solid rgba(105,151,213,.38) !important;
-  box-shadow:0 10px 24px rgba(0,0,0,.17) !important;
-}
-.dashboard-step-card + div [data-testid="stButton"] > button {
-  width:100%;
-  min-height:42px;
-  border-radius:12px !important;
-  font-weight:750 !important;
-}
-.stApp [data-testid="stMetric"] {
-  min-width:0;
-  padding:14px 16px !important;
-  border-radius:17px !important;
-  background:linear-gradient(145deg,rgba(27,48,87,.97),rgba(12,27,53,.98)) !important;
-  border:1px solid rgba(103,151,215,.42) !important;
-  box-shadow:0 9px 24px rgba(0,0,0,.17),inset 0 1px rgba(255,255,255,.035) !important;
-}
-.stApp [data-testid="stMetricLabel"] {
-  font-size:.82rem !important;
-  line-height:1.45 !important;
-  color:#b9cde8 !important;
-}
-.stApp [data-testid="stMetricValue"] {
-  font-size:clamp(1.15rem,2vw,1.65rem) !important;
-  line-height:1.25 !important;
-  overflow-wrap:anywhere !important;
-}
-.stApp [data-testid="stMetricDelta"] {
-  font-size:.76rem !important;
-}
-.stApp [data-testid="stMain"] h3,
-.stApp [data-testid="stMain"] h4 {
-  letter-spacing:-.015em;
-}
-.stApp [data-testid="stMain"] hr {
-  border-color:rgba(119,161,216,.25) !important;
-  margin:1.4rem 0 !important;
-}
-@media (max-width:900px) {
-  .dashboard-hero {padding:20px !important;}
-  .dashboard-hero .neon-value {font-size:clamp(24px,5vw,34px) !important;}
-  .dashboard-step-card {min-height:unset !important;}
-  .stApp [data-testid="stMetric"] {padding:12px !important;}
-}
-@media (max-width:600px) {
-  .dashboard-hero {border-radius:16px !important;}
-  .dashboard-hero > div {gap:10px !important;}
-  .dashboard-hero > div > div:last-child {font-size:42px !important;}
-  .stApp [data-testid="stMetricLabel"] {font-size:.74rem !important;}
-  .stApp [data-testid="stMetricValue"] {font-size:1.05rem !important;}
-}
-
-</style>
-
-""", unsafe_allow_html=True)
-
-
-st.markdown("""
-<style>
-/* Visual stability fix: keep financial content readable during reruns and chart rendering. */
-html body .stApp,
-html body .stApp [data-testid="stAppViewContainer"],
-html body .stApp [data-testid="stMain"],
-html body .stApp [data-testid="stMainBlockContainer"],
-html body .stApp [data-testid="stVerticalBlock"],
-html body .stApp [data-testid="stHorizontalBlock"],
-html body .stApp [data-testid="stMetric"],
-html body .stApp [data-testid="stPlotlyChart"],
-html body .stApp [data-testid="stDataFrame"],
-html body .stApp [data-testid="stDataEditor"] {
-  filter:none !important;
-}
-html body .stApp [data-testid="stMain"],
-html body .stApp [data-testid="stMain"] > div,
-html body .stApp [data-testid="stMainBlockContainer"],
-html body .stApp [data-testid="stPlotlyChart"],
-html body .stApp [data-testid="stMetric"] {
-  opacity:1 !important;
-}
-/* Streamlit can mark the app busy during widget reruns; do not fade the page. */
-html body .stApp[aria-busy="true"],
-html body .stApp[aria-busy="true"] [data-testid="stMain"],
-html body .stApp[aria-busy="true"] [data-testid="stMainBlockContainer"],
-html body .stApp [data-testid="stAppViewContainer"][aria-busy="true"],
-html body .stApp [data-testid="stAppViewContainer"][aria-busy="true"] [data-testid="stMain"] {
-  opacity:1 !important;
-  filter:none !important;
-}
-/* Keep the summary metrics and Plotly chart readable together. */
-html body .stApp [data-testid="stMetric"] *,
-html body .stApp [data-testid="stPlotlyChart"] *,
-html body .stApp [data-testid="stAlert"] * {
-  opacity:1 !important;
-}
-/* Remove entrance fades from content cards; ambient Neo Future background remains. */
-html body .stApp .neon-card,
-html body .stApp .dashboard-step-card,
-html body .stApp .dashboard-hero {
-  animation:none !important;
-  opacity:1 !important;
-  filter:none !important;
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-# =========================================================
-# FINLIFE 2.3 — COMPACT, LIVELY ACCESS SCREEN
-# Presentation-only CSS: keeps existing profile/Admin logic intact.
-# =========================================================
-st.markdown("""
-<style>
-/* Cleaner page rhythm */
-.stApp [data-testid="stMainBlockContainer"] {padding-top:1.25rem !important; padding-bottom:2.2rem !important; max-width:1440px !important;}
-.st-key-profile_access_layout {animation: flPageIn .65s cubic-bezier(.2,.75,.25,1) both;}
-.st-key-profile_access_layout [data-testid="stHorizontalBlock"] {gap:clamp(16px,2.4vw,30px) !important; align-items:stretch !important;}
-
-/* Compact animated hero */
-.profile-access-hero {min-height:190px !important; padding:25px 30px !important; margin:4px 0 20px !important; border-radius:22px !important;}
-.profile-access-hero h1 {font-size:clamp(30px,3vw,39px) !important; margin-bottom:6px !important;}
-.profile-access-hero .lead {max-width:650px !important; font-size:14px !important; line-height:1.6 !important;}
-.profile-access-hero .hero-bottom {margin-top:15px !important;}
-.profile-access-hero .hero-pill {transition:transform .25s ease, background .25s ease, border-color .25s ease;}
-.profile-access-hero .hero-pill:hover {transform:translateY(-3px);background:rgba(65,190,230,.18);border-color:rgba(125,235,255,.7);}
-
-/* Left feature panel */
-.profile-intro-card {height:calc(100% - 2px); min-height:280px; padding:20px 22px !important; border-radius:18px !important; background:linear-gradient(145deg,rgba(25,46,86,.94),rgba(11,25,51,.96)) !important; box-shadow:0 14px 34px rgba(0,0,0,.18),inset 0 1px rgba(255,255,255,.055) !important; transition:transform .28s ease,border-color .28s ease,box-shadow .28s ease;}
-.profile-intro-card:hover {transform:translateY(-3px);border-color:#54d9ff;box-shadow:0 18px 38px rgba(0,0,0,.24),0 0 22px rgba(65,200,255,.09) !important;}
-.profile-intro-card h3 {font-size:19px !important; margin-bottom:14px !important;}
-.profile-intro-card .intro-item {font-size:13px !important; line-height:1.48 !important; margin:11px 0 !important;}
-.profile-intro-card .intro-icon {transition:transform .3s ease,box-shadow .3s ease;}
-.profile-intro-card .intro-item:hover .intro-icon {transform:rotate(-7deg) scale(1.1);box-shadow:0 0 16px rgba(76,190,255,.2);}
-.profile-info-note {padding:11px 14px !important; font-size:12px !important; margin:11px 0 !important;}
-.profile-small-note {font-size:11px !important; line-height:1.55 !important;}
-
-/* Right access panel */
-.st-key-profile_access_layout [data-testid="stRadio"] {margin:4px 0 12px !important;}
-.st-key-profile_access_layout [data-testid="stRadio"] > div {gap:10px 16px !important; flex-wrap:wrap !important;}
-.st-key-profile_access_layout [data-testid="stRadio"] label {font-size:12px !important; font-weight:650 !important;}
-.st-key-profile_access_layout [data-testid="stForm"] {padding:17px 18px !important; border-radius:17px !important; background:linear-gradient(145deg,rgba(22,41,76,.96),rgba(12,25,50,.98)) !important; border:1px solid rgba(103,151,213,.55) !important; box-shadow:0 12px 30px rgba(0,0,0,.18) !important; transition:border-color .25s ease,box-shadow .25s ease;}
-.st-key-profile_access_layout [data-testid="stForm"]:hover {border-color:rgba(89,211,255,.72) !important;box-shadow:0 14px 34px rgba(0,0,0,.23),0 0 20px rgba(61,185,255,.08) !important;}
-.st-key-profile_access_layout [data-testid="stForm"] label {font-size:12px !important;font-weight:700 !important;}
-.st-key-profile_access_layout [data-testid="stTextInput"] input {min-height:43px !important;border-radius:10px !important;}
-.st-key-profile_access_layout [data-testid="stFormSubmitButton"] button {min-height:43px !important;border-radius:11px !important;font-size:13px !important;letter-spacing:.01em;transition:transform .2s ease,box-shadow .2s ease !important;}
-.st-key-profile_access_layout [data-testid="stFormSubmitButton"] button:hover {transform:translateY(-2px);box-shadow:0 8px 22px rgba(53,151,255,.22) !important;}
-.st-key-profile_access_layout [data-testid="stExpander"] {margin-top:12px !important;}
-
-/* Soft motion, never interfere with form interaction */
-@keyframes flPageIn {from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:translateY(0)}}
-@keyframes flCardIn {from{opacity:0;transform:translateY(9px)}to{opacity:1;transform:translateY(0)}}
-.st-key-profile_access_layout .profile-intro-card {animation:flCardIn .65s .08s both;}
-.st-key-profile_access_layout .profile-info-note {animation:flCardIn .65s .18s both;}
-.st-key-profile_access_layout [data-testid="stForm"] {animation:flCardIn .65s .14s both;}
-
-/* Responsive layout: stack columns and hide decorative sparkline on narrow screens */
-@media (max-width:900px) {
-  .profile-access-hero {min-height:175px !important;padding:22px 23px !important;}
-  .profile-access-hero .sparkline {width:145px !important;opacity:.42 !important;right:18px !important;}
-  .profile-intro-card {min-height:unset !important;}
-}
-@media (max-width:640px) {
-  .stApp [data-testid="stMainBlockContainer"] {padding-left:1rem !important;padding-right:1rem !important;}
-  .profile-access-hero {min-height:unset !important;padding:21px 19px !important;border-radius:17px !important;}
-  .profile-access-hero .eyebrow {font-size:9px !important;letter-spacing:1.3px !important;}
-  .profile-access-hero h1 {font-size:30px !important;}
-  .profile-access-hero .lead {font-size:13px !important;max-width:100% !important;}
-  .profile-access-hero .sparkline {display:none !important;}
-  .profile-access-hero .coin.one {right:10px !important;top:14px !important;opacity:.55;}
-  .profile-access-hero .coin.two,.profile-access-hero .coin.three {display:none !important;}
-  .profile-intro-card {padding:17px !important;}
-  .st-key-profile_access_layout [data-testid="stRadio"] > div {gap:8px 12px !important;}
-}
-@media (prefers-reduced-motion:reduce) {
-  .st-key-profile_access_layout *, .profile-access-hero:before,.profile-access-hero:after {animation:none !important;transition:none !important;scroll-behavior:auto !important;}
-}
-</style>
-""", unsafe_allow_html=True)
-
-
-# =========================================================
-# FINLIFE 2.6.1 — VISIBLE AURORA BACKDROP HOTFIX
-# Stronger page-level layers: visible behind transparent Streamlit content.
-# =========================================================
-st.markdown("""
-<style>
-html, body, #root { background:#071326 !important; }
-html body .stApp,
-html body [data-testid="stAppViewContainer"],
-html body [data-testid="stMain"],
-html body [data-testid="stMainBlockContainer"] {
-  background:transparent !important;
-}
-/* Put two fixed visual layers on BODY itself so Streamlit container stacking
-   cannot bury the aurora behind its own background. */
-html body::before {
-  content:"" !important;
-  position:fixed !important;
-  inset:-18% !important;
-  z-index:0 !important;
-  pointer-events:none !important;
-  opacity:.92 !important;
-  background:
-    radial-gradient(ellipse 48% 38% at 12% 22%, rgba(0,145,255,.34) 0%, rgba(0,145,255,.13) 44%, transparent 76%),
-    radial-gradient(ellipse 42% 34% at 82% 18%, rgba(0,225,210,.29) 0%, rgba(0,190,210,.10) 48%, transparent 78%),
-    radial-gradient(ellipse 48% 38% at 72% 82%, rgba(130,85,255,.27) 0%, rgba(95,75,220,.09) 48%, transparent 78%),
-    radial-gradient(ellipse 38% 32% at 18% 86%, rgba(0,205,190,.22) 0%, transparent 76%),
-    linear-gradient(125deg,#071326 0%,#0a1b35 48%,#07172d 100%) !important;
-  background-size:150% 150%,155% 155%,160% 160%,150% 150%,100% 100% !important;
-  background-position:0% 20%,100% 0%,70% 100%,0% 80%,center !important;
-  filter:saturate(1.28) !important;
-  animation:finlife261Aurora 18s ease-in-out infinite alternate !important;
-  will-change:background-position,filter,transform;
-}
-html body::after {
-  content:"" !important;
-  position:fixed !important;
-  inset:0 !important;
-  z-index:0 !important;
-  pointer-events:none !important;
-  opacity:.58 !important;
-  background-image:
-    radial-gradient(circle,rgba(127,235,255,.95) 0 1.5px,transparent 3px),
-    radial-gradient(circle,rgba(255,218,145,.82) 0 1.4px,transparent 3px),
-    radial-gradient(circle,rgba(179,153,255,.88) 0 1.5px,transparent 3px),
-    repeating-linear-gradient(125deg,transparent 0 105px,rgba(111,190,255,.075) 106px 107px),
-    linear-gradient(112deg,transparent 0 43%,rgba(78,220,255,.12) 49%,rgba(160,120,255,.10) 52%,transparent 61%);
-  background-size:240px 240px,320px 320px,410px 410px,auto,220% 100% !important;
-  background-position:20px 30px,110px 70px,40px 160px,center,-120% 50% !important;
-  animation:finlife261Particles 30s linear infinite,finlife261Sweep 17s ease-in-out infinite !important;
-  will-change:background-position,opacity;
-}
-/* Ensure the app content and all controls remain above the decorative layers. */
-html body .stApp {position:relative !important;z-index:1 !important;isolation:isolate !important;}
-html body [data-testid="stHeader"],
-html body [data-testid="stMain"],
-html body [data-testid="stSidebar"],
-html body [data-testid="stBottom"],
-html body [data-testid="stStatusWidget"],
-html body [data-testid="stToolbar"] {position:relative !important;z-index:2 !important;}
-@keyframes finlife261Aurora {
-  0% {background-position:0% 18%,100% 0%,72% 100%,0% 80%,center;filter:saturate(1.18) hue-rotate(0deg);transform:translate3d(-1%,0,0) scale(1)}
-  50% {background-position:24% 40%,72% 24%,48% 70%,28% 48%,center;filter:saturate(1.42) hue-rotate(9deg);transform:translate3d(1%,-.6%,0) scale(1.025)}
-  100% {background-position:42% 4%,48% 42%,20% 38%,60% 18%,center;filter:saturate(1.3) hue-rotate(-7deg);transform:translate3d(-.5%,.7%,0) scale(1.015)}
-}
-@keyframes finlife261Particles {
-  0% {background-position:20px 30px,110px 70px,40px 160px,center,-120% 50%}
-  100% {background-position:190px -150px,-100px 250px,220px -130px,center,120% 50%}
-}
-@keyframes finlife261Sweep {
-  0%,18% {opacity:.34}
-  50% {opacity:.66}
-  82%,100% {opacity:.40}
-}
-@media(max-width:760px) {
-  html body::before {opacity:.70 !important;animation-duration:28s !important;}
-  html body::after {opacity:.34 !important;animation-duration:42s,22s !important;background-size:280px 280px,360px 360px,440px 440px,auto,220% 100% !important;}
-}
-@media(prefers-reduced-motion:reduce) {
-  html body::before,html body::after {animation:none !important;}
-}
-
-/* =========================================================
-   FINLIFE 2.7 — VISIBLE AURORA LAYERS (STACKING FIX)
-   The previous layers used z-index:-1 inside an opaque Streamlit
-   container, so they were painted behind the container background.
-   These layers are now attached to .stApp at z-index:0, while the
-   actual Streamlit content is explicitly lifted above them.
-   ========================================================= */
-html, body, [data-testid="stAppViewContainer"] {
-  background: transparent !important;
-}
-html body .stApp {
-  position: relative !important;
-  isolation: isolate !important;
-  min-height: 100vh !important;
-  overflow-x: hidden !important;
-  background:
-    radial-gradient(ellipse at 10% 12%, rgba(26,112,225,.30), transparent 38%),
-    radial-gradient(ellipse at 88% 20%, rgba(0,190,190,.22), transparent 36%),
-    radial-gradient(ellipse at 62% 92%, rgba(116,72,220,.20), transparent 42%),
-    linear-gradient(135deg,#071326 0%,#0b1b36 48%,#07182a 100%) !important;
-}
-/* Aurora ribbons: visibly moving broad light fields */
-html body .stApp::before {
-  content: "" !important;
-  position: fixed !important;
-  inset: -24% !important;
-  z-index: 0 !important;
-  display: block !important;
-  pointer-events: none !important;
-  opacity: .88 !important;
-  background:
-    radial-gradient(ellipse 42% 25% at 14% 32%, rgba(22,151,255,.34), transparent 72%),
-    radial-gradient(ellipse 38% 30% at 78% 24%, rgba(0,224,211,.30), transparent 72%),
-    radial-gradient(ellipse 40% 27% at 60% 78%, rgba(135,85,255,.27), transparent 74%),
-    radial-gradient(ellipse 30% 24% at 28% 86%, rgba(0,190,180,.20), transparent 72%),
-    linear-gradient(115deg, transparent 28%, rgba(61,177,255,.075) 43%, rgba(124,104,255,.09) 51%, transparent 68%);
-  background-size: 145% 145%, 155% 155%, 150% 150%, 160% 160%, 220% 220%;
-  filter: blur(16px) saturate(1.35);
-  transform: translate3d(0,0,0);
-  animation: fl27Aurora 18s ease-in-out infinite alternate !important;
-  will-change: transform, background-position, filter;
-}
-/* Particle field, moving grid, and diagonal light beam */
-html body .stApp::after {
-  content: "" !important;
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 0 !important;
-  display: block !important;
-  pointer-events: none !important;
-  opacity: .62 !important;
-  background-image:
-    radial-gradient(circle, rgba(125,231,255,.95) 0 1.5px, transparent 2.8px),
-    radial-gradient(circle, rgba(255,218,145,.86) 0 1.2px, transparent 2.7px),
-    radial-gradient(circle, rgba(178,151,255,.88) 0 1.5px, transparent 3px),
-    repeating-linear-gradient(118deg, transparent 0 86px, rgba(133,190,255,.055) 87px 88px),
-    linear-gradient(112deg, transparent 0%, transparent 38%, rgba(93,219,255,.12) 48%, rgba(151,116,255,.10) 52%, transparent 63%, transparent 100%);
-  background-size: 250px 230px, 330px 300px, 430px 390px, auto, 240% 100%;
-  background-position: 0 0, 100px 80px, 220px 130px, center, -130% 0;
-  animation: fl27Particles 32s linear infinite, fl27Beam 13s ease-in-out infinite !important;
-  will-change: background-position, opacity;
-}
-@keyframes fl27Aurora {
-  0% { transform: translate3d(-2.5%,1%,0) scale(1); background-position: 0% 20%,100% 0%,45% 100%,0% 70%,0% 0%; filter:blur(16px) hue-rotate(0deg) saturate(1.25); }
-  50% { transform: translate3d(2%, -1.5%,0) scale(1.06); background-position: 28% 48%,72% 32%,75% 58%,30% 35%,55% 0%; filter:blur(20px) hue-rotate(15deg) saturate(1.55); }
-  100% { transform: translate3d(-1%,2%,0) scale(1.035); background-position: 60% 5%,45% 65%,20% 35%,75% 20%,100% 0%; filter:blur(17px) hue-rotate(-12deg) saturate(1.38); }
-}
-@keyframes fl27Particles {
-  from { background-position: 0 0,100px 80px,220px 130px,center,-130% 0; }
-  to { background-position: 190px -150px,-120px 210px,310px -180px,center,130% 0; }
-}
-@keyframes fl27Beam {
-  0%,18% { opacity:.34; }
-  55% { opacity:.68; }
-  100% { opacity:.42; }
-}
-/* Keep every real control and page section above the animated layers. */
-html body .stApp > header,
-html body .stApp [data-testid="stAppViewContainer"],
-html body .stApp [data-testid="stAppViewContainer"] > .main,
-html body .stApp [data-testid="stMain"],
-html body .stApp [data-testid="stSidebar"],
-html body .stApp [data-testid="stHeader"],
-html body .stApp [data-testid="stToolbar"] {
-  position: relative !important;
-  z-index: 1 !important;
-}
-html body .stApp [data-testid="stAppViewContainer"] {
-  background: transparent !important;
-}
-/* Keep the login panels legible while allowing ambient light around them. */
-html body .stApp .profile-intro-card,
-html body .stApp .profile-info-note,
-html body .stApp [data-testid="stForm"],
-html body .stApp .neon-card {
-  backdrop-filter: blur(5px);
-}
-@media (max-width: 760px) {
-  html body .stApp::before { opacity: .66 !important; filter: blur(18px) saturate(1.25); animation-duration: 26s !important; }
-  html body .stApp::after { opacity: .36 !important; animation-duration: 48s,18s !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  html body .stApp::before, html body .stApp::after { animation: none !important; }
-}
-
-</style>
-""", unsafe_allow_html=True)
-
-
-# =========================================================
-# FINLIFE 2.9 — HIGH-VISIBILITY AURORA MOTION OVERRIDE
-# Stronger animated color ribbons and moving light particles.
-# =========================================================
-st.markdown("""
-<style>
-html body .stApp {
-  background:
-    radial-gradient(ellipse at 8% 8%, rgba(20,92,190,.34), transparent 42%),
-    radial-gradient(ellipse at 92% 16%, rgba(0,157,166,.28), transparent 38%),
-    radial-gradient(ellipse at 55% 100%, rgba(104,54,190,.24), transparent 44%),
-    linear-gradient(130deg,#061126 0%,#0a1933 48%,#071d2b 100%) !important;
-}
-html body .stApp::before {
-  content:"" !important;
-  position:fixed !important;
-  inset:-32% -24% !important;
-  z-index:0 !important;
-  display:block !important;
-  pointer-events:none !important;
-  opacity:1 !important;
-  mix-blend-mode:screen !important;
-  background:
-    radial-gradient(ellipse 48% 30% at 14% 28%, rgba(0,145,255,.48) 0%, rgba(0,145,255,.20) 42%, transparent 76%),
-    radial-gradient(ellipse 44% 34% at 82% 22%, rgba(0,235,215,.40) 0%, rgba(0,190,200,.16) 45%, transparent 76%),
-    radial-gradient(ellipse 46% 31% at 62% 82%, rgba(145,82,255,.38) 0%, rgba(115,70,220,.14) 48%, transparent 78%),
-    radial-gradient(ellipse 34% 26% at 24% 88%, rgba(0,210,190,.28) 0%, transparent 76%),
-    linear-gradient(112deg, transparent 24%, rgba(50,170,255,.10) 39%, rgba(150,105,255,.16) 51%, rgba(0,220,205,.10) 60%, transparent 76%);
-  background-size:155% 155%,160% 160%,155% 155%,165% 165%,240% 240%;
-  filter:blur(22px) saturate(1.65);
-  animation:fl29AuroraRibbon 13s ease-in-out infinite alternate !important;
-  will-change:transform,background-position,filter;
-}
-html body .stApp::after {
-  content:"" !important;
-  position:fixed !important;
-  inset:0 !important;
-  z-index:0 !important;
-  display:block !important;
-  pointer-events:none !important;
-  opacity:.82 !important;
-  background-image:
-    radial-gradient(circle,rgba(125,235,255,.98) 0 1.7px,transparent 3px),
-    radial-gradient(circle,rgba(255,218,145,.92) 0 1.4px,transparent 3px),
-    radial-gradient(circle,rgba(185,155,255,.95) 0 1.6px,transparent 3px),
-    repeating-linear-gradient(118deg,transparent 0 86px,rgba(133,190,255,.07) 87px 88px),
-    linear-gradient(110deg,transparent 0%,transparent 34%,rgba(90,220,255,.18) 47%,rgba(165,112,255,.17) 52%,transparent 66%,transparent 100%);
-  background-size:230px 210px,310px 280px,410px 370px,auto,260% 100%;
-  background-position:0 0,100px 80px,220px 130px,center,-140% 0;
-  animation:fl29ParticleDrift 26s linear infinite,fl29LightSweep 10s ease-in-out infinite !important;
-  will-change:background-position,opacity;
-}
-@keyframes fl29AuroraRibbon {
-  0% { transform:translate3d(-3%,1%,0) scale(1); background-position:0% 25%,100% 0%,40% 100%,0% 80%,0% 0%; filter:blur(22px) hue-rotate(0deg) saturate(1.55); }
-  50% { transform:translate3d(2%,-2%,0) scale(1.08); background-position:35% 55%,65% 30%,78% 55%,35% 25%,55% 0%; filter:blur(27px) hue-rotate(18deg) saturate(1.9); }
-  100% { transform:translate3d(-1%,2%,0) scale(1.04); background-position:70% 5%,35% 75%,15% 25%,80% 15%,100% 0%; filter:blur(23px) hue-rotate(-15deg) saturate(1.7); }
-}
-@keyframes fl29ParticleDrift {
-  from { background-position:0 0,100px 80px,220px 130px,center,-140% 0; }
-  to { background-position:220px -170px,-150px 240px,360px -200px,center,140% 0; }
-}
-@keyframes fl29LightSweep {
-  0%,15% { opacity:.42; }
-  55% { opacity:.88; }
-  100% { opacity:.52; }
-}
-/* Keep Streamlit content above the decorative background layers. */
-html body .stApp [data-testid="stAppViewContainer"],
-html body .stApp [data-testid="stAppViewContainer"] > .main,
-html body .stApp [data-testid="stMain"],
-html body .stApp [data-testid="stSidebar"],
-html body .stApp [data-testid="stHeader"],
-html body .stApp [data-testid="stToolbar"] {
-  position:relative !important;
-  z-index:1 !important;
-  background-color:transparent !important;
-}
-@media (max-width:760px) {
-  html body .stApp::before { opacity:.78 !important; filter:blur(24px) saturate(1.5); }
-  html body .stApp::after { opacity:.58 !important; }
-}
-@media (prefers-reduced-motion:reduce) {
-  html body .stApp::before,html body .stApp::after { animation:none !important; }
-}
-</style>
-""", unsafe_allow_html=True)
-
-# =========================================================
-# FINLIFE 3.0 — FULL-PAGE AMBIENT AURORA BACKGROUND
-# Background is attached to BODY (not .stApp cards), so it remains
-# visible in the page gutters and empty spaces while every content
-# panel stays above it with its own solid/translucent surface.
-# =========================================================
-st.markdown("""
-<style>
-/* Keep the actual page shell transparent so the body-level canvas can show. */
-html, body {
-  min-height: 100% !important;
-  background: #071326 !important;
-}
-body {
-  position: relative !important;
-  isolation: isolate !important;
-  background:
-    radial-gradient(ellipse at 8% 8%, rgba(31,91,177,.30), transparent 38%),
-    radial-gradient(ellipse at 92% 14%, rgba(0,143,157,.22), transparent 34%),
-    radial-gradient(ellipse at 52% 100%, rgba(88,54,160,.20), transparent 42%),
-    linear-gradient(135deg,#071326 0%,#0a1930 48%,#071426 100%) !important;
-}
-/* Aurora color clouds — visible around cards, not painted over their text. */
-body::before {
-  content: "" !important;
-  position: fixed !important;
-  inset: -22vh -18vw !important;
-  z-index: 0 !important;
-  display: block !important;
-  pointer-events: none !important;
-  opacity: .92 !important;
-  background:
-    radial-gradient(ellipse 38% 28% at 12% 24%, rgba(0,151,255,.34) 0%, rgba(0,151,255,.12) 48%, transparent 76%),
-    radial-gradient(ellipse 34% 30% at 86% 22%, rgba(0,224,205,.30) 0%, rgba(0,190,205,.10) 48%, transparent 76%),
-    radial-gradient(ellipse 40% 30% at 68% 82%, rgba(137,82,255,.28) 0%, rgba(115,70,220,.10) 50%, transparent 78%),
-    radial-gradient(ellipse 30% 24% at 22% 88%, rgba(0,203,190,.20) 0%, transparent 76%);
-  background-size: 150% 150%, 160% 160%, 155% 155%, 165% 165%;
-  filter: blur(34px) saturate(1.45);
-  transform: translate3d(0,0,0);
-  animation: flBodyAurora 25s ease-in-out infinite alternate !important;
-  will-change: transform, background-position, filter;
-}
-/* Fine particles, faint digital mesh and a slow diagonal light trail. */
-body::after {
-  content: "" !important;
-  position: fixed !important;
-  inset: 0 !important;
-  z-index: 0 !important;
-  display: block !important;
-  pointer-events: none !important;
-  opacity: .42 !important;
-  background-image:
-    radial-gradient(circle, rgba(126,229,255,.92) 0 1.25px, transparent 2.8px),
-    radial-gradient(circle, rgba(255,218,148,.78) 0 1px, transparent 2.6px),
-    radial-gradient(circle, rgba(185,157,255,.86) 0 1.2px, transparent 2.8px),
-    repeating-linear-gradient(125deg, transparent 0 112px, rgba(120,174,245,.035) 113px 114px),
-    linear-gradient(112deg, transparent 0%, transparent 39%, rgba(76,206,255,.11) 48%, rgba(155,116,255,.09) 53%, transparent 64%, transparent 100%);
-  background-size: 260px 240px, 340px 310px, 430px 390px, auto, 260% 100%;
-  background-position: 0 0, 100px 60px, 230px 130px, center, -145% 0;
-  animation: flBodyParticles 42s linear infinite, flBodyLightSweep 18s ease-in-out infinite !important;
-  will-change: background-position, opacity;
-}
-@keyframes flBodyAurora {
-  0% {
-    transform: translate3d(-2.5%,1%,0) scale(1);
-    background-position: 0% 20%,100% 0%,35% 100%,0% 80%;
-    filter: blur(34px) hue-rotate(0deg) saturate(1.35);
-  }
-  50% {
-    transform: translate3d(2%,-1.5%,0) scale(1.055);
-    background-position: 35% 48%,68% 30%,78% 58%,35% 28%;
-    filter: blur(39px) hue-rotate(13deg) saturate(1.6);
-  }
-  100% {
-    transform: translate3d(-1%,2%,0) scale(1.025);
-    background-position: 68% 8%,35% 72%,18% 28%,78% 16%;
-    filter: blur(35px) hue-rotate(-11deg) saturate(1.45);
-  }
-}
-@keyframes flBodyParticles {
-  from { background-position: 0 0,100px 60px,230px 130px,center,-145% 0; }
-  to { background-position: 180px -145px,-120px 190px,300px -170px,center,145% 0; }
-}
-@keyframes flBodyLightSweep {
-  0%,18% { opacity: .28; }
-  55% { opacity: .52; }
-  100% { opacity: .32; }
-}
-/* Lift Streamlit's root above the background; keep shell layers transparent. */
-#root {
-  position: relative !important;
-  z-index: 1 !important;
-  min-height: 100vh !important;
-  background: transparent !important;
-}
-html body #root .stApp,
-html body #root [data-testid="stAppViewContainer"],
-html body #root [data-testid="stMain"],
-html body #root [data-testid="stAppViewContainer"] > .main,
-html body #root [data-testid="stMainBlockContainer"],
-html body #root .block-container {
-  background: transparent !important;
-}
-/* Keep the sidebar legible while allowing the page-wide glow around it. */
-html body #root [data-testid="stSidebar"] {
-  background: linear-gradient(180deg,rgba(13,27,54,.97),rgba(7,18,37,.98)) !important;
-  border-right: 1px solid rgba(91,135,203,.32) !important;
-}
-/* Content surfaces retain stronger contrast than the animated backdrop. */
-html body #root [data-testid="stForm"],
-html body #root [data-testid="stExpander"],
-html body #root .neon-card,
-html body #root .profile-intro-card,
-html body #root .profile-info-note,
-html body #root [data-testid="stMetric"],
-html body #root [data-testid="stVerticalBlockBorderWrapper"] > div {
-  backdrop-filter: blur(8px);
-}
-@media (max-width: 760px) {
-  body::before { opacity: .72 !important; filter: blur(38px) saturate(1.3); animation-duration: 32s !important; }
-  body::after { opacity: .25 !important; animation-duration: 55s,24s !important; }
-}
-@media (prefers-reduced-motion: reduce) {
-  body::before, body::after { animation: none !important; }
-}
-
-
-/* =========================================================
-   FINLIFE 3.1 — VISIBLE FULL-PAGE AURORA LAYER FIX
-   Background is attached to #root, not the Streamlit app shell.
-   This avoids shell backgrounds covering the animated layers.
-   ========================================================= */
-html, body, #root {
-  min-height:100% !important;
-  background:#071326 !important;
-}
-#root {
-  position:relative !important;
-  isolation:isolate !important;
-  min-height:100vh !important;
-  background:transparent !important;
-}
-/* Remove competing pseudo backgrounds from earlier iterations. */
-body::before, body::after { content:none !important; display:none !important; }
-/* Two dedicated, fixed layers behind every app panel. */
-#root::before {
-  content:"" !important;
-  position:fixed !important;
-  inset:-18vh -16vw !important;
-  z-index:0 !important;
-  display:block !important;
-  pointer-events:none !important;
-  opacity:1 !important;
-  background:
-    radial-gradient(ellipse 44% 34% at 12% 22%,rgba(0,145,255,.38),transparent 72%),
-    radial-gradient(ellipse 42% 36% at 88% 18%,rgba(0,220,205,.34),transparent 72%),
-    radial-gradient(ellipse 42% 34% at 70% 86%,rgba(130,75,255,.30),transparent 74%),
-    radial-gradient(ellipse 34% 28% at 20% 88%,rgba(0,205,190,.24),transparent 74%),
-    radial-gradient(ellipse 55% 45% at 50% 50%,rgba(35,75,160,.17),transparent 78%);
-  background-size:150% 150%,160% 160%,155% 155%,165% 165%,130% 130%;
-  filter:blur(30px) saturate(1.65);
-  transform:translate3d(0,0,0);
-  animation:fl31Aurora 19s ease-in-out infinite alternate !important;
-  will-change:transform,background-position,filter;
-}
-#root::after {
-  content:"" !important;
-  position:fixed !important;
-  inset:0 !important;
-  z-index:0 !important;
-  display:block !important;
-  pointer-events:none !important;
-  opacity:.66 !important;
-  background-image:
-    radial-gradient(circle,rgba(133,235,255,.98) 0 1.5px,transparent 3.2px),
-    radial-gradient(circle,rgba(255,220,151,.90) 0 1.25px,transparent 3px),
-    radial-gradient(circle,rgba(187,165,255,.92) 0 1.4px,transparent 3px),
-    repeating-linear-gradient(125deg,transparent 0 96px,rgba(130,185,255,.055) 97px 98px),
-    linear-gradient(112deg,transparent 0%,transparent 38%,rgba(72,218,255,.16) 48%,rgba(164,124,255,.13) 53%,transparent 65%,transparent 100%);
-  background-size:230px 210px,310px 280px,390px 350px,auto,260% 100%;
-  background-position:0 0,100px 60px,230px 130px,center,-150% 0;
-  animation:fl31Particles 30s linear infinite,fl31Sweep 14s ease-in-out infinite !important;
-  will-change:background-position,opacity;
-}
-@keyframes fl31Aurora {
-  0% { transform:translate3d(-3%,1%,0) scale(1); background-position:0% 15%,100% 0%,70% 100%,0% 80%,50% 50%; filter:blur(30px) hue-rotate(0deg) saturate(1.5); }
-  50% { transform:translate3d(2%,-2%,0) scale(1.07); background-position:35% 55%,65% 35%,85% 55%,35% 25%,65% 45%; filter:blur(36px) hue-rotate(18deg) saturate(1.85); }
-  100% { transform:translate3d(-1%,2%,0) scale(1.035); background-position:70% 5%,30% 75%,15% 25%,80% 15%,35% 60%; filter:blur(32px) hue-rotate(-13deg) saturate(1.7); }
-}
-@keyframes fl31Particles {
-  from { background-position:0 0,100px 60px,230px 130px,center,-150% 0; }
-  to { background-position:210px -170px,-160px 210px,330px -190px,center,150% 0; }
-}
-@keyframes fl31Sweep {
-  0%,15% { opacity:.42; }
-  55% { opacity:.78; }
-  100% { opacity:.48; }
-}
-/* Put Streamlit's actual interface above the animated background. */
-#root > .stApp,
-#root [data-testid="stAppViewContainer"],
-#root [data-testid="stMain"],
-#root [data-testid="stHeader"],
-#root [data-testid="stToolbar"] {
-  position:relative !important;
-  z-index:1 !important;
-  background:transparent !important;
-}
-#root .stApp { isolation:isolate !important; }
-#root [data-testid="stAppViewContainer"] > .main,
-#root [data-testid="stMainBlockContainer"],
-#root .block-container {
-  position:relative !important;
-  z-index:1 !important;
-  background:transparent !important;
-}
-/* Preserve readable surfaces; only the page canvas becomes transparent. */
-#root [data-testid="stForm"],
-#root [data-testid="stExpander"],
-#root .neon-card,
-#root .profile-intro-card,
-#root .profile-info-note,
-#root [data-testid="stMetric"],
-#root [data-testid="stVerticalBlockBorderWrapper"] > div {
-  backdrop-filter:blur(9px) saturate(1.08);
-}
-@media (max-width:760px) {
-  #root::before { opacity:.82 !important; filter:blur(34px) saturate(1.5); animation-duration:25s !important; }
-  #root::after { opacity:.42 !important; animation-duration:42s,18s !important; }
-}
-@media (prefers-reduced-motion:reduce) {
-  #root::before,#root::after { animation:none !important; }
-}
-
-</style>
-""", unsafe_allow_html=True)
-
-
-
-# =========================================================
-# FINLIFE — CLEAN GLOBAL SHELL / SCROLL REPAIR
-# Replaces the accumulated final CSS patch stack.
-# Single background canvas; Streamlit main section owns vertical scrolling.
-# =========================================================
-st.markdown(r"""
-<style>
-/* Reset the page canvas and eliminate horizontal overflow. */
-html, body {
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 100% !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  overflow-x: hidden !important;
-  background: #08172d !important;
-}
-#root {
-  width: 100% !important;
-  max-width: none !important;
-  min-width: 0 !important;
-  min-height: 100vh !important;
-  margin: 0 !important;
-  padding: 0 !important;
-  background: #08172d !important;
-  isolation: isolate !important;
-}
-#root > div,
-#root .stApp,
-#root [data-testid="stAppViewContainer"] {
-  width: 100% !important;
-  max-width: none !important;
-  min-width: 0 !important;
-  box-sizing: border-box !important;
-  background: #08172d !important;
-}
-
-/* One uninterrupted canvas across the entire viewport.
-   Avoid multiple gradients on body/root/app shells, which create vertical seams. */
-#root .stApp,
-#root [data-testid="stAppViewContainer"] {
-  background:
-    radial-gradient(ellipse at 12% 8%, rgba(22,92,164,.20), transparent 43%),
-    radial-gradient(ellipse at 88% 12%, rgba(0,128,143,.13), transparent 41%),
-    linear-gradient(135deg, #08172d 0%, #0a1b34 52%, #08172d 100%) !important;
-  background-repeat: no-repeat !important;
-  background-size: 100% 100% !important;
-  background-attachment: scroll !important;
-}
-
-/* Remove only global decorative pseudo-layers that extend beyond the viewport.
-   Local hero/card pseudo-elements are deliberately not targeted. */
-html::before, html::after,
-body::before, body::after,
-#root::before, #root::after,
-#root > div::before, #root > div::after,
-#root .stApp::before, #root .stApp::after,
-#root [data-testid="stAppViewContainer"]::before,
-#root [data-testid="stAppViewContainer"]::after,
-#root [data-testid="stMain"]::before,
-#root [data-testid="stMain"]::after {
-  content: none !important;
-  display: none !important;
-  animation: none !important;
-  transform: none !important;
-  filter: none !important;
-  box-shadow: none !important;
-  pointer-events: none !important;
-}
-
-/* Streamlit shell: fixed viewport frame, but NOT the scroll container. */
-#root .stApp {
-  height: 100vh !important;
-  min-height: 100vh !important;
-  max-height: 100vh !important;
-  overflow: hidden !important;
-  display: flex !important;
-  flex-direction: column !important;
-}
-#root [data-testid="stAppViewContainer"] {
-  flex: 1 1 auto !important;
-  height: 100% !important;
-  min-height: 0 !important;
-  max-height: 100% !important;
-  overflow: hidden !important;
-  display: flex !important;
-  flex-direction: row !important;
-}
-
-/* THE single vertical scroll owner for every page, including login and Admin. */
-#root [data-testid="stMain"] {
-  flex: 1 1 auto !important;
-  width: 100% !important;
-  min-width: 0 !important;
-  min-height: 0 !important;
-  height: 100% !important;
-  max-height: 100% !important;
-  overflow-x: hidden !important;
-  overflow-y: auto !important;
-  overscroll-behavior-y: contain !important;
-  -webkit-overflow-scrolling: touch !important;
-  scrollbar-width: thin !important;
-  scrollbar-color: rgba(112,165,215,.55) rgba(8,23,45,.25) !important;
-  background: transparent !important;
-}
-#root [data-testid="stMain"]::-webkit-scrollbar { width: 10px; }
-#root [data-testid="stMain"]::-webkit-scrollbar-track {
-  background: rgba(8,23,45,.22);
-}
-#root [data-testid="stMain"]::-webkit-scrollbar-thumb {
-  background: rgba(112,165,215,.5);
-  border: 2px solid rgba(8,23,45,.35);
-  border-radius: 99px;
-}
-
-/* Content grows naturally; it must never become another clipped scroll box. */
-#root [data-testid="stMain"] > div,
-#root [data-testid="stMainBlockContainer"],
-#root [data-testid="stMainBlockContainer"] > div,
-#root .main,
-#root .block-container {
-  width: 100% !important;
-  max-width: none !important;
-  min-width: 0 !important;
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow: visible !important;
-  box-sizing: border-box !important;
-}
-#root [data-testid="stMainBlockContainer"],
-#root .block-container {
-  padding-bottom: max(4rem, env(safe-area-inset-bottom)) !important;
-}
-
-/* Sidebar remains independently usable if its navigation is taller than the screen. */
-#root [data-testid="stSidebar"] {
-  flex: 0 0 auto !important;
-  max-height: 100% !important;
-  overflow-y: auto !important;
-  overscroll-behavior: contain !important;
-}
-
-/* Prevent wide tables from expanding the page horizontally. */
-#root [data-testid="stDataFrame"],
-#root [data-testid="stTable"] {
-  max-width: 100% !important;
-}
-
-@media (max-width: 760px) {
-  #root [data-testid="stMainBlockContainer"],
-  #root .block-container {
-    padding-left: 14px !important;
-    padding-right: 14px !important;
-  }
-}
-@media (prefers-reduced-motion: reduce) {
-  #root [data-testid="stMain"] { scroll-behavior: auto !important; }
-}
 </style>
 """, unsafe_allow_html=True)
