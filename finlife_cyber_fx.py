@@ -469,6 +469,7 @@ div.element-container:has(.fl-scene) {
 }
 
 html body [data-testid="stSidebar"] {
+z-index: 999 !important;
     background: linear-gradient(180deg, rgba(6, 12, 34, 0.84) 0%, rgba(11, 16, 48, 0.88) 55%, rgba(5, 10, 28, 0.92) 100%) !important;
     backdrop-filter: blur(14px) !important;
     border-right: 1px solid rgba(0, 229, 255, 0.32) !important;
