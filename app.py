@@ -2179,7 +2179,7 @@ html body .stApp [data-testid="stExpander"] details > div {
 
 /* V9 FINAL CASCADE — selected Neo Future D theme wins over legacy CSS layers. */
 html body .stApp {
-  position:relative !important; isolation:isolate !important; overflow-x:hidden !important;
+  position:relative !important; isolation:isolate !important;
   background:
     radial-gradient(ellipse at 8% 12%, rgba(56,104,202,.34), transparent 38%),
     radial-gradient(ellipse at 91% 15%, rgba(0,184,190,.25), transparent 34%),
@@ -4098,18 +4098,38 @@ html, body, #root {
   margin: 0 !important;
   background-color: #08172d !important;
 }
-/* Disable oversized global Aurora pseudo layers responsible for right-edge seams.
-   Keep the existing app background, hero illustration and card decorations. */
+/* Disable only document/root-level decorative layers that caused the old
+   right-edge seam. Keep the dedicated .stApp Aurora and particle layers alive.
+   The app-level layers are viewport-fixed, pointer-transparent and sit behind
+   the Streamlit content; this restores motion without changing scroll layout. */
 html::before, html::after,
 body::before, body::after,
 #root::before, #root::after,
-#root .stApp::before, #root .stApp::after,
 #root [data-testid="stAppViewContainer"]::before,
 #root [data-testid="stAppViewContainer"]::after {
   content: none !important;
   display: none !important;
   animation: none !important;
   pointer-events: none !important;
+}
+/* Explicitly preserve the two app-owned ambient layers after legacy cleanup. */
+#root .stApp::before,
+#root .stApp::after {
+  content: "" !important;
+  display: block !important;
+  pointer-events: none !important;
+  position: fixed !important;
+  inset: -8% !important;
+  z-index: 0 !important;
+}
+#root .stApp::before {
+  animation: flNetworkDrift 42s linear infinite !important;
+  opacity: .34 !important;
+}
+#root .stApp::after {
+  inset: 0 !important;
+  animation: flFinancePulse 27s ease-in-out infinite alternate !important;
+  opacity: .25 !important;
 }
 /* Intentionally no height/overflow/position rules on stApp, stAppViewContainer,
    stMain or stMainBlockContainer: Streamlit's native scrolling handles all pages. */
@@ -4125,47 +4145,10 @@ body::before, body::after,
 """, unsafe_allow_html=True)
 
 
-# =========================================================
-# FINLIFE — LOGIN / HOME / ADMIN SCROLL FIX
-# Keep Streamlit's main viewport as the only vertical scroll container.
-# =========================================================
-st.markdown(r"""
-<style>
-/* A clipped .stApp creates a nested scroll context and can trap wheel scrolling.
-   Keep the app wrapper transparent to scrolling; Streamlit's stMain owns scroll. */
-html body .stApp {
-  overflow: visible !important;
-  min-height: 0 !important;
-  height: auto !important;
-}
-html body [data-testid="stAppViewContainer"] {
-  overflow: visible !important;
-  min-height: 100vh !important;
-  height: auto !important;
-}
-html body [data-testid="stMain"] {
-  overflow-y: auto !important;
-  overflow-x: hidden !important;
-  height: auto !important;
-  min-height: 100vh !important;
-  max-height: none !important;
-}
-html body [data-testid="stMainBlockContainer"] {
-  height: auto !important;
-  min-height: 0 !important;
-  max-height: none !important;
-  overflow: visible !important;
-  padding-bottom: 4rem !important;
-}
-/* Prevent fixed backdrop pseudo-elements from covering or intercepting the page. */
-html body::before,
-html body::after,
-html body .stApp::before,
-html body .stApp::after {
-  pointer-events: none !important;
-}
-</style>
-""", unsafe_allow_html=True)
+
+
+# FINLIFE SCROLL: no global CSS overrides on .stApp, stAppViewContainer or stMain.
+# Streamlit's native main viewport controls vertical scrolling on login, home and Admin.
 
 # Admin routing must run at module level, before the personal-profile gate.
 # Otherwise a successful Admin login is sent back to the profile access screen.
