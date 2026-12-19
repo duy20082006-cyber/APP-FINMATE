@@ -1,7 +1,7 @@
 # -*- coding: utf-8 -*-
 """
 FINLIFE
-Streamlit + Neon PostgreSQL + Personal Profile Code + Gemini AI + Smooth Performance Optimizations v3.3.4
+Streamlit + Neon PostgreSQL + Personal Profile Code + Gemini AI + Professional UI & Performance Upgrade v3.4.0
 Run: streamlit run app.py
 """
 
@@ -4103,7 +4103,6 @@ html, body, #root {
 html::before, html::after,
 body::before, body::after,
 #root::before, #root::after,
-#root .stApp::before, #root .stApp::after,
 #root [data-testid="stAppViewContainer"]::before,
 #root [data-testid="stAppViewContainer"]::after {
   content: none !important;
@@ -4121,6 +4120,164 @@ body::before, body::after,
 }
 #root [data-testid="stDataFrame"],
 #root [data-testid="stTable"] { max-width: 100% !important; }
+</style>
+""", unsafe_allow_html=True)
+
+
+# =========================================================
+# FINLIFE PROFESSIONAL — GLOBAL PRESENTATION & MOTION LAYER
+# Runs before authentication routing so Login, Home and Admin share the same UI.
+# Decorative layers are bounded to the viewport and never capture pointer input.
+# =========================================================
+st.markdown(r"""
+<style>
+/* Stable app shell: let Streamlit own the page's native vertical scroll. */
+html, body, #root { min-width:0 !important; width:100% !important; }
+html body .stApp {
+  position:relative !important;
+  isolation:isolate !important;
+  overflow:visible !important;
+  min-height:100vh !important;
+  height:auto !important;
+  background:
+    radial-gradient(ellipse at 8% 12%,rgba(56,104,202,.30),transparent 38%),
+    radial-gradient(ellipse at 91% 15%,rgba(0,184,190,.21),transparent 34%),
+    radial-gradient(ellipse at 55% 94%,rgba(119,76,213,.19),transparent 40%),
+    linear-gradient(128deg,#071326 0%,#0b1b38 35%,#082b3b 68%,#111735 100%) !important;
+  background-size:160% 160% !important;
+  animation:flProfessionalAurora 38s ease-in-out infinite alternate !important;
+}
+/* Re-enable the two existing ambient layers, but keep them viewport-bounded. */
+html body .stApp::before {
+  content:"" !important;
+  display:block !important;
+  position:fixed !important;
+  inset:0 !important;
+  z-index:0 !important;
+  pointer-events:none !important;
+  opacity:.25 !important;
+  background-image:
+    radial-gradient(circle at 12% 18%,rgba(105,226,255,.85) 0 1.2px,transparent 3px),
+    radial-gradient(circle at 76% 24%,rgba(176,151,255,.72) 0 1.2px,transparent 3px),
+    radial-gradient(circle at 44% 74%,rgba(105,226,255,.68) 0 1px,transparent 3px),
+    radial-gradient(circle at 88% 82%,rgba(239,199,124,.58) 0 1px,transparent 3px),
+    repeating-linear-gradient(118deg,transparent 0 82px,rgba(131,190,255,.035) 83px 84px);
+  background-size:430px 390px,560px 480px,500px 460px,620px 540px,auto;
+  animation:flProfessionalParticles 48s linear infinite !important;
+}
+html body .stApp::after {
+  content:"" !important;
+  display:block !important;
+  position:fixed !important;
+  inset:0 !important;
+  z-index:0 !important;
+  pointer-events:none !important;
+  opacity:.20 !important;
+  background:
+    radial-gradient(ellipse at 18% 38%,rgba(36,150,255,.20),transparent 34%),
+    radial-gradient(ellipse at 82% 58%,rgba(0,210,190,.16),transparent 32%),
+    radial-gradient(ellipse at 70% 82%,rgba(132,83,255,.14),transparent 34%),
+    linear-gradient(112deg,transparent 0%,rgba(87,220,255,.07) 43%,rgba(143,111,255,.07) 51%,transparent 64%);
+  background-size:100% 100%,100% 100%,100% 100%,220% 100%;
+  background-position:center,center,center,-115% 0;
+  animation:flProfessionalGlow 32s ease-in-out infinite alternate !important;
+}
+@keyframes flProfessionalAurora {
+  0% { background-position:0% 0%; }
+  50% { background-position:55% 35%; }
+  100% { background-position:100% 100%; }
+}
+@keyframes flProfessionalParticles {
+  from { background-position:0 0,0 0,0 0,0 0,0 0; }
+  to { background-position:90px -65px,-80px 75px,60px 100px,-45px -55px,0 0; }
+}
+@keyframes flProfessionalGlow {
+  0% { background-position:center,center,center,-115% 0; opacity:.15; }
+  50% { opacity:.23; }
+  100% { background-position:center,center,center,115% 0; opacity:.18; }
+}
+/* Keep all interactive/content layers above the background decoration. */
+html body .stApp > header,
+html body .stApp [data-testid="stAppViewContainer"],
+html body .stApp [data-testid="stMain"],
+html body .stApp [data-testid="stSidebar"] {
+  position:relative;
+  z-index:1;
+}
+html body [data-testid="stAppViewContainer"] {
+  overflow:visible !important;
+  min-height:100vh !important;
+  height:auto !important;
+}
+html body [data-testid="stMain"] {
+  overflow:visible !important;
+  height:auto !important;
+  min-height:100vh !important;
+  max-height:none !important;
+}
+html body [data-testid="stMainBlockContainer"] {
+  box-sizing:border-box !important;
+  width:100% !important;
+  max-width:1440px !important;
+  min-height:0 !important;
+  height:auto !important;
+  max-height:none !important;
+  overflow:visible !important;
+  padding:1.25rem clamp(1rem,2.2vw,2rem) 3.5rem !important;
+}
+/* Consistent visual rhythm and restrained feedback. */
+html body .stApp [data-testid="stMetric"],
+html body .stApp [data-testid="stForm"],
+html body .stApp [data-testid="stDataFrame"],
+html body .stApp [data-testid="stPlotlyChart"],
+html body .stApp .neon-card {
+  box-sizing:border-box;
+  max-width:100%;
+}
+html body .stApp [data-testid="stButton"] button,
+html body .stApp [data-testid="stDownloadButton"] button,
+html body .stApp [data-testid="stFormSubmitButton"] button {
+  min-height:40px;
+  border-radius:11px !important;
+  font-weight:700 !important;
+  transition:box-shadow .18s ease,border-color .18s ease,background-color .18s ease !important;
+}
+html body .stApp [data-testid="stButton"] button:hover,
+html body .stApp [data-testid="stDownloadButton"] button:hover,
+html body .stApp [data-testid="stFormSubmitButton"] button:hover {
+  box-shadow:0 7px 20px rgba(40,170,210,.16);
+}
+html body .stApp [data-testid="stMetric"] {
+  min-width:0;
+  border-radius:16px !important;
+}
+html body .stApp [data-testid="stPlotlyChart"],
+html body .stApp [data-testid="stDataFrame"] {
+  border-radius:14px;
+}
+@media (max-width:900px) {
+  html body [data-testid="stMainBlockContainer"] {
+    padding-left:1rem !important;
+    padding-right:1rem !important;
+  }
+  html body .stApp::before { opacity:.18 !important; }
+  html body .stApp::after { opacity:.14 !important; }
+}
+@media (max-width:640px) {
+  html body [data-testid="stMainBlockContainer"] {
+    padding-top:.8rem !important;
+    padding-bottom:2rem !important;
+  }
+  html body .stApp [data-testid="stMetric"] { padding:11px !important; }
+}
+@media (prefers-reduced-motion:reduce) {
+  html body .stApp,
+  html body .stApp::before,
+  html body .stApp::after {
+    animation:none !important;
+    transition:none !important;
+  }
+}
 </style>
 """, unsafe_allow_html=True)
 
