@@ -2284,6 +2284,37 @@ html, body, [data-testid="stAppViewContainer"] { background:#071326 !important; 
 </style>
 """, unsafe_allow_html=True)
 inject_finlife_3d_bg(mode="vivid")
+st.markdown("""
+<style>
+/* Đưa cột chọn bên trái (sidebar) nổi lên trên nền 3D */
+section[data-testid="stSidebar"] {
+    z-index: 999 !important;
+    visibility: visible !important;
+    opacity: 1 !important;
+    pointer-events: auto !important;
+    background: rgba(11, 20, 38, 0.84) !important;
+    backdrop-filter: blur(12px) !important;
+    -webkit-backdrop-filter: blur(12px) !important;
+    border-right: 1px solid rgba(148, 163, 184, 0.22) !important;
+}
+
+section[data-testid="stSidebar"] > div:first-child {
+    background: transparent !important;
+}
+
+/* Đưa thanh header (nút Share, menu góc phải, nút đóng/mở sidebar) lên trên nền */
+header[data-testid="stHeader"] {
+    z-index: 998 !important;
+    background: transparent !important;
+}
+
+/* Hạ khung chính xuống dưới sidebar để nền 3D nằm trong stMain không đè sang trái */
+[data-testid="stMain"],
+section.main {
+    z-index: 1 !important;
+}
+</style>
+""", unsafe_allow_html=True)
 # =========================================================
 # TURSO CLOUD DATABASE + LOCAL SQLITE FALLBACK + CLOUDINARY
 # =========================================================
